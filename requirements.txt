@@ -66,6 +66,7 @@ Pygments==2.19.2
 pyrsistent==0.20.0
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.2
+python-multipart==0.0.34
 PyYAML==6.0.3
 regex==2026.2.28
 requests==2.32.5

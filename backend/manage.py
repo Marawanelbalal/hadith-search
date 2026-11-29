@@ -7,9 +7,13 @@
   deactivate USERNAME / activate USERNAME   block or allow sign-in
   list-users                                show accounts
   backup --to PATH                          consistent online copy of the application database
+  ingest KIND FILE --name NAME [--apply]    validate (dry run by default) and load a research file;
+                                            kinds: queries, rubrics, pool, judgments, runs,
+                                            validation_sample, assignments
 """
 import argparse
 import getpass
+import json
 import sqlite3
 import sys
 from pathlib import Path
@@ -17,6 +21,7 @@ from pathlib import Path
 from core.accounts import ROLES, create_account, set_active, set_password
 from core.db import connect
 from core.migrate import migrate
+from research.ingest import KINDS, ingest
 
 
 def _password(args) -> str:
@@ -54,6 +59,16 @@ def main(argv=None) -> None:
     commands.add_parser('list-users')
     backup = commands.add_parser('backup')
     backup.add_argument('--to', required=True)
+    load = commands.add_parser('ingest')
+    load.add_argument('kind', choices=sorted(KINDS))
+    load.add_argument('file')
+    load.add_argument('--name', required=True, help='pool / judgment set / run group / round name')
+    load.add_argument('--mode', choices=('merge', 'replace'), default='merge')
+    load.add_argument('--apply', action='store_true', help='write the changes (default is a dry run)')
+    for companion in ('overlap', 'pilot', 'manifest'):
+        load.add_argument(f'--{companion}', help=f'{companion} file')
+    for option in ('pool', 'judgment-set', 'round-kind', 'round'):
+        load.add_argument(f'--{option}')
     args = parser.parse_args(argv)
 
     applied = migrate()
@@ -87,6 +102,20 @@ def main(argv=None) -> None:
                 state = 'active' if row['is_active'] else 'inactive'
                 print(f"{row['pseudonym'] or '-':6} {row['username']:24} {row['role']:10} {state:9}"
                       f" last sign-in {row['last_login_at'] or 'never'}")
+        elif args.command == 'ingest':
+            options = {k: Path(v).read_bytes() for k, v in (('overlap', args.overlap), ('pilot', args.pilot)) if v}
+            if args.manifest:
+                options['manifest'] = json.dumps(json.loads(Path(args.manifest).read_text(encoding='utf-8')),
+                                                 ensure_ascii=False)
+            options.update({k: v for k, v in (('pool', args.pool), ('judgment_set', args.judgment_set),
+                                              ('round_kind', args.round_kind), ('round', args.round)) if v})
+            report = ingest(conn, args.kind, Path(args.file).read_bytes(), name=args.name, mode=args.mode,
+                            dry_run=not args.apply, filename=Path(args.file).name, options=options)
+            print(json.dumps({k: v for k, v in report.items() if k != 'errors'}, indent=2, ensure_ascii=False))
+            for problem in report['errors'][:50]:
+                print(f"ERROR {problem['at']}: {problem['message']}")
+            if report['status'] == 'invalid':
+                raise SystemExit(1)
         elif args.command == 'backup':
             Path(args.to).parent.mkdir(parents=True, exist_ok=True)
             target = sqlite3.connect(args.to)

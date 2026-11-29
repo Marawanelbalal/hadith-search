@@ -93,10 +93,12 @@ async def unhandled_error(request: Request, error: Exception):
     return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
 
+from routers.admin import router as admin_router  # noqa: E402
 from routers.annotation import router as annotation_router  # noqa: E402
 from routers.auth import router as auth_router  # noqa: E402
 from routers.kv_pairs import router as kv_pairs_router  # noqa: E402
 
+app.include_router(admin_router)
 app.include_router(annotation_router)
 app.include_router(auth_router)
 app.include_router(kv_pairs_router)

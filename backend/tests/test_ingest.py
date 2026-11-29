@@ -61,6 +61,17 @@ def test_invalid_rows_block_the_whole_file(db):
     assert count(db, 'queries') == 0
 
 
+@pytest.mark.parametrize('kind, document', [
+    ('pool', {'queries': {'T1': {'hadith_ids': [1], 'runs': {'bm25': [{'score': 1.0}]}}}}),  # run item without id
+    ('runs', {'queries': {'T1': {'runs': {'bm25': [{'score': 1.0}]}}}}),
+    ('queries', {'queries': {'T1': 'just a string'}}),                                      # entry is not an object
+])
+def test_malformed_whole_file_shapes_are_reported_not_crashes(db, kind, document):
+    report = run(db, kind, document)
+    assert report['status'] == 'invalid' and report['errors'][0]['at'] == 'file', report
+    assert count(db, 'ingest_batches') == 0
+
+
 def test_rubric_versions(db):
     run(db, 'queries', [{'query_id': 'T1', 'query': 'نص', 'rubric': RUBRIC}])
     changed = {**RUBRIC, '2': 'directly and fully answers'}
@@ -127,6 +138,18 @@ def test_validation_sample_with_companions_keeps_strata_admin_only(db):
     missing = run(db, 'validation_sample', sample, name='round-2',
                   options={'pilot': jsonl([{'query_id': 'T1', 'hadith_id': 9}])})
     assert missing['status'] == 'invalid' and 'not in the sample' in missing['errors'][0]['message']
+
+
+def test_sample_items_missing_from_the_named_pool_are_flagged(db):
+    run(db, 'pool', [{'query_id': 'T1', 'hadith_id': 1, 'query': 'نص', 'rubric': RUBRIC,
+                      'text': 'judged text'}], name='p')
+    run(db, 'queries', [{'query_id': 'T2', 'query': 'آخر', 'rubric': RUBRIC}])
+    sample = [{'query_id': 'T1', 'hadith_id': 1}, {'query_id': 'T2', 'hadith_id': 1}]
+    report = run(db, 'validation_sample', sample, name='round-p', options={'pool': 'p'})
+    assert report['status'] == 'ingested', report
+    assert any('not in pool' in w and 'T2/1' in w for w in report['warnings']), report['warnings']
+    texts = dict(db.execute('SELECT query_id, text_snapshot FROM round_items'))
+    assert texts == {'T1': 'judged text', 'T2': 'نص'}  # the pool's snapshot wins; corpus text is the fallback
 
 
 def test_assignments(db, accounts):

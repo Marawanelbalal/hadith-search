@@ -240,6 +240,13 @@ def load_validation_sample(ctx: Context, document) -> int:
     if pool_id:
         pool_text = {(r['query_id'], r['hadith_id']): r['text_snapshot'] for r in ctx.conn.execute(
             'SELECT query_id, hadith_id, text_snapshot FROM pool_items WHERE pool_id = ?', (pool_id,))}
+        # Annotators must see the text the LLM judged; items outside the pool fall back to corpus text.
+        own_text = {(r.query_id, r.hadith_id) for _, r in rows if r.task and r.task.arabic_text}
+        outside = sorted(keys - own_text - pool_text.keys())
+        if outside:
+            shown = ', '.join(f'{q}/{h}' for q, h in outside[:10]) + (' ...' if len(outside) > 10 else '')
+            ctx.warnings.append(f'{len(outside)} sample item(s) not in pool {ctx.options["pool"]!r}; their text'
+                                f' comes from the corpus: {shown}')
     for location, row in rows:
         task = row.task
         ctx.ensure_query(location, row.query_id, task.query if task else None)

@@ -51,7 +51,11 @@ Notes:
   text that was judged, even if the corpus is rebuilt later.
 - **Validation-sample strata, weights and overlap/pilot flags are admin-only.** They are never
   sent to annotators. Pass `--pool` to take text from a pool and `--judgment-set` to link the LLM
-  judgments the round is compared against; `--round-kind pilot` marks a pilot round.
+  judgments the round is compared against; `--round-kind pilot` marks a pilot round. Sample items
+  that are not in that pool get their text from the corpus, and the report lists them as a warning:
+  check it before confirming, since that text may differ from what the LLM judged.
+- **A file whose overall shape is wrong** (for example a pooling file with a run entry missing its
+  `id`) is reported as invalid at `file`, like a row error, and nothing is written.
 
 ## Admin endpoints
 

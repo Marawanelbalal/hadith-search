@@ -64,6 +64,9 @@ def ingest(conn: sqlite3.Connection, kind: str, data: bytes, *, name: str, mode:
             report['rows'] = KINDS[kind](ctx, document)
         except parsing.ParseError as error:
             ctx.error('file', str(error))
+        except (KeyError, TypeError, AttributeError, ValueError) as error:
+            # A whole-file shape (pooling file, rankings) that is close to a known one but malformed.
+            ctx.error('file', f'unexpected file structure ({type(error).__name__}: {error})')
         report['errors'] = ctx.errors
         report['warnings'] = ctx.warnings
         report['changes'] = {table: dict(counts) for table, counts in ctx.changes.items()}

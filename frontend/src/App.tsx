@@ -1,30 +1,35 @@
-import { useState } from 'react';
+import { lazy, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Layout from './layouts/Layout';
-import UserHomePage from './pages/UserHomePage';
-import UserSearchPage from './pages/UserSearchPage';
-import DevHomePage from './pages/DevHomePage';
-import DevSearchPage from './pages/DevSearchPage';
-import DevBenchmarkPage from './pages/DevBenchmarkPage';
-import DevComparePage from './pages/DevComparePage';
-import DevAnnotationPage from './pages/DevAnnotationPage';
-import DevAnnotationSessionPage from './pages/DevAnnotationSessionPage';
-import KvVerificationPage from './pages/KvVerificationPage';
-import SigninPage from './pages/SigninPage';
-import SignupPage from './pages/SignupPage';
-import AnnotationGuidelinesPage from './pages/AnnotationGuidelinesPage';
+import { RequireAdmin, RequireAuth } from './components/RouteGuards';
+import { getAppMode, setAppMode, type AppMode } from './utils/appMode';
+
+// Each page is its own chunk, so the public search page does not download the research tools.
+const UserHomePage = lazy(() => import('./pages/UserHomePage'));
+const UserSearchPage = lazy(() => import('./pages/UserSearchPage'));
+const DevHomePage = lazy(() => import('./pages/DevHomePage'));
+const DevSearchPage = lazy(() => import('./pages/DevSearchPage'));
+const DevBenchmarkPage = lazy(() => import('./pages/DevBenchmarkPage'));
+const DevComparePage = lazy(() => import('./pages/DevComparePage'));
+const DevAnnotationPage = lazy(() => import('./pages/DevAnnotationPage'));
+const DevAnnotationSessionPage = lazy(() => import('./pages/DevAnnotationSessionPage'));
+const KvVerificationPage = lazy(() => import('./pages/KvVerificationPage'));
+const SigninPage = lazy(() => import('./pages/SigninPage'));
+const SignupPage = lazy(() => import('./pages/SignupPage'));
+const AnnotationGuidelinesPage = lazy(() => import('./pages/AnnotationGuidelinesPage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 const App = () => {
-  const [mode, setMode] = useState(() => localStorage.getItem('app_mode') || 'user');
+  const [mode, setMode] = useState<AppMode>(getAppMode);
   const defaultPath = mode === 'dev' ? '/dev/' : '/user/';
 
-  const handleSetMode = (newMode: string) => {
-    localStorage.setItem('app_mode', newMode);
+  const handleSetMode = (newMode: AppMode) => {
+    setAppMode(newMode);
     setMode(newMode);
   };
 
   return (
-    <BrowserRouter>
+    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <Routes>
         <Route path="/" element={<Navigate to={defaultPath} replace />} />
         <Route path="/user" element={<Navigate to="/user/" replace />} />
@@ -38,17 +43,19 @@ const App = () => {
         <Route path="/dev/" element={<Layout mode={mode} setMode={handleSetMode} />}>
           <Route index element={<DevHomePage />} />
           <Route path="search" element={<DevSearchPage />} />
-          <Route path="benchmark" element={<DevBenchmarkPage />} />
+          <Route path="benchmark" element={<RequireAdmin><DevBenchmarkPage /></RequireAdmin>} />
           <Route path="compare" element={<DevComparePage />} />
-          <Route path="annotation" element={<DevAnnotationPage />} />
+          <Route path="annotation" element={<RequireAuth><DevAnnotationPage /></RequireAuth>} />
           <Route path="annotation/signin" element={<SigninPage />} />
           <Route path="annotation/signup" element={<SignupPage />} />
           <Route path="annotation/guidelines" element={<AnnotationGuidelinesPage />} />
-          <Route path="annotation/:queryId" element={<DevAnnotationSessionPage />} />
-          <Route path="kv-pairs" element={<KvVerificationPage />} />
+          <Route path="annotation/:queryId" element={<RequireAuth><DevAnnotationSessionPage /></RequireAuth>} />
+          <Route path="kv-pairs" element={<RequireAdmin><KvVerificationPage /></RequireAdmin>} />
         </Route>
 
-        <Route path="*" element={<Navigate to={defaultPath} replace />} />
+        <Route element={<Layout mode={mode} setMode={handleSetMode} />}>
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
       </Routes>
     </BrowserRouter>
   );

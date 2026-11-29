@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { ApiContext, type ApiContextValue } from './ApiContext';
+import { ApiContext, type ApiContextValue } from './apiContext';
 
 export const useApi = (): ApiContextValue => {
   const context = useContext(ApiContext);

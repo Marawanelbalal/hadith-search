@@ -409,7 +409,7 @@ React + TypeScript + Tailwind CSS + Vite SPA.
 
 **i18n**: Full English/Arabic UI translations in `frontend/src/i18n/translations/`.
 
-**API base URL**: Set via `VITE_API_BASE_URL` at build time. Defaults to same-origin (empty), so `npm run dev` currently needs `VITE_API_BASE_URL=http://localhost:8000`.
+**API base URL**: Set via `VITE_API_BASE_URL` at build time. Defaults to same-origin (empty); `npm run dev` proxies API calls to `http://localhost:8000` (see `docs/DEVELOPMENT.md`).
 
 ---
 

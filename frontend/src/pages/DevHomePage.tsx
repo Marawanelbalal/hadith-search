@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../i18n/useLanguage';
 import SearchBar from '../components/SearchBar';
 import type { Lang } from '../types';
-import { getAppMode } from '../components/Navbar';
+import { getAppMode } from '../utils/appMode';
 
 const DevHomePage = () => {
   const navigate = useNavigate();

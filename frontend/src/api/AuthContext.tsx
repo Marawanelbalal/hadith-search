@@ -1,157 +1,110 @@
-import { createContext, useState, useCallback, useEffect, useContext, type ReactNode } from 'react';
-import { API_BASE_URL } from './config';
+import { useState, useCallback, useEffect, useMemo, type ReactNode } from 'react';
+import { AuthContext, type AuthContextValue, type AuthState } from './auth';
+import { ApiError, readToken, request, TOKEN_KEY } from './client';
 
-export const useAuth = () => {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
-  return ctx;
+interface SessionResponse {
+  token?: string;
+  annotator: AuthState['annotator'];
+  assignments: AuthState['assignments'];
+}
+
+const SIGNED_OUT: AuthState = { token: null, annotator: null, assignments: [], loading: false };
+
+const storeToken = (token: string | null) => {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // storage unavailable: the session lasts until the tab closes
+  }
 };
 
-export interface Annotator {
-  id: number;
-  username: string;
-}
-
-export interface Assignment {
-  query_id: string;
-  query: string;
-}
-
-interface AuthState {
-  token: string | null;
-  annotator: Annotator | null;
-  assignments: Assignment[];
-  loading: boolean;
-}
-
-export interface AuthContextValue extends AuthState {
-  signup: (username: string, password: string) => Promise<void>;
-  signin: (username: string, password: string) => Promise<void>;
-  signout: () => void;
-  authFetch: (url: string, options?: RequestInit) => Promise<Response>;
-}
-
-export const AuthContext = createContext<AuthContextValue | null>(null);
-
-const TOKEN_KEY = 'annotation_token';
-
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [state, setState] = useState<AuthState>({
-    token: localStorage.getItem(TOKEN_KEY),
-    annotator: null,
-    assignments: [],
-    loading: true,
+  const [state, setState] = useState<AuthState>(() => {
+    const token = readToken();
+    return { token, annotator: null, assignments: [], loading: token !== null };
   });
 
-  const authFetch = useCallback(async (url: string, options?: RequestInit): Promise<Response> => {
-    const token = localStorage.getItem(TOKEN_KEY);
-    const headers = new Headers(options?.headers);
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`);
-    }
-    const response = await fetch(url, { ...options, headers });
-    if (response.status === 401) {
-      localStorage.removeItem(TOKEN_KEY);
-      setState({ token: null, annotator: null, assignments: [], loading: false });
-    }
-    return response;
+  const signOutLocally = useCallback(() => {
+    storeToken(null);
+    setState(SIGNED_OUT);
   }, []);
 
-  const fetchMe = useCallback(async (token: string) => {
+  const authFetch = useCallback(async (url: string, options?: RequestInit): Promise<Response> => {
+    const token = readToken();
+    const headers = new Headers(options?.headers);
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    const response = await fetch(url, { ...options, headers });
+    if (response.status === 401) signOutLocally();
+    return response;
+  }, [signOutLocally]);
+
+  const loadSession = useCallback(async (token: string) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/auth/me`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!response.ok) {
-        localStorage.removeItem(TOKEN_KEY);
-        setState({ token: null, annotator: null, assignments: [], loading: false });
-        return;
-      }
-      const data = await response.json();
-      setState({
-        token,
-        annotator: data.annotator,
-        assignments: data.assignments,
-        loading: false,
-      });
-    } catch {
-      localStorage.removeItem(TOKEN_KEY);
-      setState({ token: null, annotator: null, assignments: [], loading: false });
+      const data = await request<SessionResponse>('/auth/me');
+      setState({ token, annotator: data.annotator, assignments: data.assignments, loading: false });
+    } catch (err) {
+      // Only a rejected token signs the user out; a network blip keeps the session.
+      if (err instanceof ApiError && err.status === 401) signOutLocally();
+      else setState((prev) => ({ ...prev, loading: false }));
     }
-  }, []);
+  }, [signOutLocally]);
 
   useEffect(() => {
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (token) {
-      fetchMe(token);
-    } else {
-      setState(prev => ({ ...prev, loading: false }));
-    }
-  }, [fetchMe]);
+    const token = readToken();
+    if (!token) return;
+    let active = true;
+    request<SessionResponse>('/auth/me')
+      .then((data) => {
+        if (active) setState({ token, annotator: data.annotator, assignments: data.assignments, loading: false });
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        if (err instanceof ApiError && err.status === 401) signOutLocally();
+        else setState((prev) => ({ ...prev, loading: false }));
+      });
+    return () => {
+      active = false;
+    };
+  }, [signOutLocally]);
+
+  const startSession = useCallback((data: SessionResponse) => {
+    if (!data.token) throw new ApiError('No session token returned', 500);
+    storeToken(data.token);
+    setState({ token: data.token, annotator: data.annotator, assignments: data.assignments, loading: false });
+  }, []);
 
   const signup = useCallback(async (username: string, password: string) => {
-    const response = await fetch(`${API_BASE_URL}/auth/signup`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
-    });
-    if (!response.ok) {
-      const err = await response.json();
-      throw new Error(err.detail || 'Signup failed');
-    }
-    const data = await response.json();
-    localStorage.setItem(TOKEN_KEY, data.token);
-    setState({
-      token: data.token,
-      annotator: data.annotator,
-      assignments: data.assignments,
-      loading: false,
-    });
-  }, []);
+    startSession(await request<SessionResponse>('/auth/signup', { method: 'POST', body: { username, password }, auth: false }));
+  }, [startSession]);
 
   const signin = useCallback(async (username: string, password: string) => {
-    const response = await fetch(`${API_BASE_URL}/auth/signin`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
-    });
-    if (!response.ok) {
-      const err = await response.json();
-      throw new Error(err.detail || 'Signin failed');
-    }
-    const data = await response.json();
-    localStorage.setItem(TOKEN_KEY, data.token);
-    setState({
-      token: data.token,
-      annotator: data.annotator,
-      assignments: data.assignments,
-      loading: false,
-    });
-  }, []);
+    startSession(await request<SessionResponse>('/auth/signin', { method: 'POST', body: { username, password }, auth: false }));
+  }, [startSession]);
 
   const signout = useCallback(async () => {
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (token) {
-      try {
-        await fetch(`${API_BASE_URL}/auth/signout`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-        });
-      } catch {
-        // ignore network errors on signout
-      }
+    try {
+      await request('/auth/signout', { method: 'POST' });
+    } catch {
+      // the local session ends regardless
     }
-    localStorage.removeItem(TOKEN_KEY);
-    setState({ token: null, annotator: null, assignments: [], loading: false });
-  }, []);
+    signOutLocally();
+  }, [signOutLocally]);
 
-  const value: AuthContextValue = {
+  const refresh = useCallback(async () => {
+    const token = readToken();
+    if (token) await loadSession(token);
+  }, [loadSession]);
+
+  const value = useMemo<AuthContextValue>(() => ({
     ...state,
+    isAdmin: state.annotator?.role === 'admin',
     signup,
     signin,
     signout,
     authFetch,
-  };
+    refresh,
+  }), [state, signup, signin, signout, authFetch, refresh]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

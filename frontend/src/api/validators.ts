@@ -31,8 +31,17 @@ export const validateSearchResponse = (data: unknown): SearchResponse => {
   if (!isObject(data)) throw new ValidationError('Invalid search response: expected object');
   if (!isNumber(data.number_of_results)) throw new ValidationError('Invalid search response: missing number_of_results');
   if (!Array.isArray(data.results)) throw new ValidationError('Invalid search response: missing results array');
-  data.results.forEach(validateSearchResult);
-  return data as unknown as SearchResponse;
+  // One malformed result must not hide all the others: drop it and keep the rest.
+  const results = data.results.filter((result, index) => {
+    try {
+      validateSearchResult(result, index);
+      return true;
+    } catch (err) {
+      console.warn(err instanceof Error ? err.message : err);
+      return false;
+    }
+  });
+  return { ...(data as unknown as SearchResponse), results } as SearchResponse;
 };
 
 export const validateMetrics = (obj: unknown, path: string): void => {

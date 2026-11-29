@@ -1,15 +1,9 @@
 import { API_BASE_URL } from './config';
+import { ApiError } from './client';
 import { validateSearchResponse, validateBenchmarkResults } from './validators';
 import type { SearchResponse, BenchmarkResults, SearchRequest } from '../types';
 
-export class ApiError extends Error {
-  status: number;
-  constructor(message: string, status: number) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-  }
-}
+export { ApiError };
 
 export const searchHadiths = async (
   algorithm: string,

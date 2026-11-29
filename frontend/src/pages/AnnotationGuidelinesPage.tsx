@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../api/AuthContext';
+import { useAuth } from '../api/auth';
 
 const AnnotationGuidelinesPage = () => {
   const navigate = useNavigate();

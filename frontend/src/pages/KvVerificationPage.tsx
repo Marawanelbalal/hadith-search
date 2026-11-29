@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { API_BASE_URL } from '../api/config';
-import { useAuth } from '../api/AuthContext';
+import { useAuth } from '../api/auth';
 import LoadingSpinner from '../components/LoadingSpinner';
 
 interface KvPair {

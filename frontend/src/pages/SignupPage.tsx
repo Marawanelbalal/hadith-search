@@ -1,9 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { useAuth } from '../api/AuthContext';
+import { useAuth } from '../api/auth';
+import { ApiError } from '../api/client';
+import { describeError } from '../api/errors';
+import { useLanguage } from '../i18n/useLanguage';
 
 const SignupPage = () => {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const { signup, token, loading: authLoading } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -23,8 +27,8 @@ const SignupPage = () => {
       setError('Username must be at least 3 characters');
       return;
     }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters');
+    if (password.length < 10) {
+      setError('Password must be at least 10 characters');
       return;
     }
     if (password !== confirmPassword) {
@@ -37,7 +41,8 @@ const SignupPage = () => {
       await signup(username, password);
       navigate('/dev/annotation/guidelines');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Signup failed');
+      // Open signup is disabled unless the server enables it; accounts come from the admin.
+      setError(err instanceof ApiError && err.status === 404 ? t('auth.signupClosed') : describeError(err, t));
     } finally {
       setLoading(false);
     }
@@ -50,7 +55,7 @@ const SignupPage = () => {
           Create Account
         </h1>
         <p className="font-body-main text-body-main text-on-surface-variant dark:text-dark-on-surface-variant">
-          Sign up to start annotating hadith relevance. You'll be assigned 2 queries to grade.
+          Sign up to start annotating hadith relevance.
         </p>
       </div>
 
@@ -85,7 +90,7 @@ const SignupPage = () => {
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="new-password"
             className="px-4 py-3 bg-surface dark:bg-dark-surface border border-outline dark:border-dark-outline rounded-lg text-on-surface dark:text-dark-on-surface focus:outline-none focus:border-primary dark:focus:border-dark-primary transition-colors"
-            placeholder="At least 6 characters"
+            placeholder="At least 10 characters"
           />
         </div>
 

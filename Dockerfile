@@ -4,8 +4,8 @@ WORKDIR /build
 COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ .
-# Skip tsc (pre-existing type errors), Vite/esbuild handles transpilation
-RUN npx vite build
+# Typecheck and build (fails the image build on type errors)
+RUN npm run build
 
 # ===== Stage 2: Python runtime =====
 FROM python:3.12-slim AS runtime

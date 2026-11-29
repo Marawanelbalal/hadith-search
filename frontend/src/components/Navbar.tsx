@@ -2,16 +2,11 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ThemeToggle } from './ThemeToggle';
 import { LanguageToggle } from './LanguageToggle';
 import { useLanguage } from '../i18n/useLanguage';
-
-export const APP_MODE_KEY = 'app_mode';
-
-export const getAppMode = (): string => localStorage.getItem(APP_MODE_KEY) || 'user';
-
-export const setAppMode = (mode: string) => localStorage.setItem(APP_MODE_KEY, mode);
+import type { AppMode } from '../utils/appMode';
 
 interface NavbarProps {
-  mode: string;
-  onModeChange: (mode: string) => void;
+  mode: AppMode;
+  onModeChange: (mode: AppMode) => void;
 }
 
 const Navbar = ({ mode, onModeChange }: NavbarProps) => {

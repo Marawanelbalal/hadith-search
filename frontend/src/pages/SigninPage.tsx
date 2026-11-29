@@ -1,18 +1,26 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { useAuth } from '../api/AuthContext';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { useAuth } from '../api/auth';
+import { ApiError } from '../api/client';
+import { describeError } from '../api/errors';
+import { useLanguage } from '../i18n/useLanguage';
 
 const SigninPage = () => {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const { signin, token, loading: authLoading } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // Return to the page that asked for sign-in (only same-app paths).
+  const from = (useLocation().state as { from?: string } | null)?.from;
+  const target = from && from.startsWith('/') && !from.startsWith('//') ? from : '/dev/annotation';
+
   useEffect(() => {
-    if (!authLoading && token) navigate('/dev/annotation');
-  }, [authLoading, token, navigate]);
+    if (!authLoading && token) navigate(target, { replace: true });
+  }, [authLoading, token, navigate, target]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,9 +29,10 @@ const SigninPage = () => {
     setLoading(true);
     try {
       await signin(username, password);
-      navigate('/dev/annotation');
+      navigate(target, { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Signin failed');
+      // The server's reason ("Invalid username or password", "Too many attempts") is the clearest message.
+      setError(err instanceof ApiError && err.detail ? err.detail : describeError(err, t));
     } finally {
       setLoading(false);
     }

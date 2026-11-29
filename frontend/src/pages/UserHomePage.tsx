@@ -7,7 +7,7 @@ import BookFilter from '../components/BookFilter';
 import HadithOfTheDay from '../components/HadithOfTheDay';
 import { POPULAR_QUERIES_EN, POPULAR_QUERIES_AR } from '../constants';
 import { useLanguage } from '../i18n/useLanguage';
-import { getAppMode } from '../components/Navbar';
+import { getAppMode } from '../utils/appMode';
 import type { Lang } from '../types';
 
 const UserHomePage = () => {

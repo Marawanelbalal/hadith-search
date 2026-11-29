@@ -21,7 +21,17 @@ const HadithCard = ({ result, rank, lang, onClick }: HadithCardProps) => {
   return (
     <article
       onClick={onClick}
-      className="bg-surface-container-lowest dark:bg-dark-surface-container-lowest border border-outline-variant dark:border-dark-outline-variant rounded-xl p-4 sm:p-5 md:p-6 flex flex-col gap-3 hover:shadow-lg hover:border-primary/30 dark:hover:border-dark-primary/30 cursor-pointer transition-all duration-300 group"
+      // Keyboard users open the detail dialog with Enter or Space, like a button.
+      tabIndex={0}
+      aria-haspopup="dialog"
+      aria-label={`#${rank} · ${getBookDisplayName()} ${hadith.reference}`}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick();
+        }
+      }}
+      className="bg-surface-container-lowest dark:bg-dark-surface-container-lowest border border-outline-variant dark:border-dark-outline-variant rounded-xl p-4 sm:p-5 md:p-6 flex flex-col gap-3 hover:shadow-lg hover:border-primary/30 dark:hover:border-dark-primary/30 cursor-pointer transition-all duration-300 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:focus-visible:ring-dark-primary"
     >
       <div className="flex items-start gap-3 sm:gap-4">
         <div className="flex flex-col items-center gap-1 min-w-[40px] sm:min-w-[48px]">
@@ -47,11 +57,15 @@ const HadithCard = ({ result, rank, lang, onClick }: HadithCardProps) => {
               {hadith.reference}
             </span>
           </div>
-          <h3 className="font-h1-hadith text-sm sm:text-base text-on-surface dark:text-dark-on-surface group-hover:text-primary dark:group-hover:text-dark-primary transition-colors leading-loose py-1">
+          <h3
+            dir={lang === 'ar' ? 'rtl' : 'ltr'}
+            lang={lang}
+            className="font-h1-hadith text-sm sm:text-base text-on-surface dark:text-dark-on-surface group-hover:text-primary dark:group-hover:text-dark-primary transition-colors leading-loose py-1"
+          >
             {lang === 'ar' ? hadith.chapter_title_ar : hadith.chapter_title_en}
           </h3>
           {hadith.chapter_title_ar !== hadith.chapter_title_en && lang === 'ar' && (
-            <p className="font-h1-hadith text-xs text-on-surface-variant dark:text-dark-on-surface-variant text-right" dir="rtl">
+            <p className="font-h1-hadith text-xs text-on-surface-variant dark:text-dark-on-surface-variant" dir="ltr" lang="en">
               {hadith.chapter_title_en}
             </p>
           )}
@@ -62,19 +76,20 @@ const HadithCard = ({ result, rank, lang, onClick }: HadithCardProps) => {
 
       {lang === 'ar' ? (
         <p
-          className="font-body-arabic text-xl sm:text-2xl text-on-surface dark:text-dark-on-surface text-right leading-[2.3] py-2"
+          className="font-body-arabic text-xl sm:text-2xl text-on-surface dark:text-dark-on-surface leading-[2.3] py-2"
           dir="rtl"
+          lang="ar"
         >
           {hadith.hadith_ar_text}
         </p>
       ) : (
-        <p className="font-body-main text-xl sm:text-2xl text-on-surface dark:text-dark-on-surface leading-relaxed">
+        <p dir="ltr" lang="en" className="font-body-main text-xl sm:text-2xl text-on-surface dark:text-dark-on-surface leading-relaxed">
           {hadith.hadith_en_text}
         </p>
       )}
 
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="material-symbols-outlined text-base text-primary/60 dark:text-dark-primary/60">bookmark</span>
+        <span aria-hidden="true" className="material-symbols-outlined text-base text-primary/60 dark:text-dark-primary/60">bookmark</span>
         <span className="font-ui-label text-ui-label px-3 py-1 bg-surface-container dark:bg-dark-surface-container border border-outline-variant dark:border-dark-outline-variant rounded-full text-on-surface-variant dark:text-dark-on-surface-variant">
           {hadith.in_book_reference}
         </span>

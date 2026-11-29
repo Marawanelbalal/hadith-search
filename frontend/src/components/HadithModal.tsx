@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { SearchResult, Lang } from '../types';
 import { GRADE_COLORS, BOOK_DISPLAY_NAMES } from '../constants';
@@ -15,20 +15,37 @@ const HadithModal = ({ result, rank, lang, onClose }: HadithModalProps) => {
   const { t } = useLanguage();
 
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [copied, setCopied] = useState<{ id: number; ok: boolean } | null>(null);
 
   useEffect(() => {
     if (!result) return;
     const dialog = dialogRef.current;
     const previousOverflow = document.body.style.overflow;
+    // Return focus to whatever opened the dialog (the result card) when it closes.
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog?.showModal();
     document.body.style.overflow = 'hidden';
     return () => {
       dialog?.close();
       document.body.style.overflow = previousOverflow;
+      opener?.focus();
     };
   }, [result]);
 
   if (!result) return null;
+
+  const copy = async () => {
+    const { hadith } = result;
+    const text = [hadith.hadith_ar_text, hadith.hadith_en_text, `${hadith.book} ${hadith.reference}`]
+      .filter(Boolean).join('\n\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied({ id: hadith.hadith_id, ok: true });
+    } catch {
+      setCopied({ id: hadith.hadith_id, ok: false });
+    }
+  };
+  const copyState = copied?.id === result.hadith.hadith_id ? copied : null;
 
   const { hadith, score } = result;
   const gradeConfig = GRADE_COLORS[hadith.grade] ?? GRADE_COLORS['Unknown'];
@@ -71,13 +88,26 @@ const HadithModal = ({ result, rank, lang, onClose }: HadithModalProps) => {
               </span>
             </div>
           </div>
-          <button
-            aria-label="Close"
-            onClick={onClose}
-            className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded-full hover:bg-surface-container dark:hover:bg-dark-surface-container transition-colors text-on-surface-variant dark:text-dark-on-surface-variant shrink-0"
-          >
-            <span className="material-symbols-outlined text-2xl sm:text-3xl">close</span>
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={copy}
+              aria-label={t('modal.copy')}
+              title={t('modal.copy')}
+              className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded-full hover:bg-surface-container dark:hover:bg-dark-surface-container transition-colors text-on-surface-variant dark:text-dark-on-surface-variant"
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-2xl">{copyState?.ok ? 'check' : 'content_copy'}</span>
+            </button>
+            <span role="status" className="sr-only">{copyState ? t(copyState.ok ? 'modal.copied' : 'modal.copyFailed') : ''}</span>
+            <button
+              type="button"
+              aria-label={t('modal.close')}
+              onClick={onClose}
+              className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded-full hover:bg-surface-container dark:hover:bg-dark-surface-container transition-colors text-on-surface-variant dark:text-dark-on-surface-variant"
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-2xl sm:text-3xl">close</span>
+            </button>
+          </div>
         </div>
 
         <div className="p-4 sm:p-6 flex flex-col gap-5">
@@ -101,25 +131,30 @@ const HadithModal = ({ result, rank, lang, onClose }: HadithModalProps) => {
 
           <div className="bg-surface-container-lowest dark:bg-dark-surface-container-lowest rounded-xl p-4 sm:p-5 border border-outline-variant dark:border-dark-outline-variant">
             <div className="mb-3">
-              <span className="material-symbols-outlined text-[16px] mr-2 text-primary/60 dark:text-dark-primary/60">menu_book</span>
-              <span className="font-h1-hadith text-base sm:text-lg text-on-surface dark:text-dark-on-surface">
+              <span aria-hidden="true" className="material-symbols-outlined text-[16px] me-2 text-primary/60 dark:text-dark-primary/60">menu_book</span>
+              <span dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang} className="font-h1-hadith text-base sm:text-lg text-on-surface dark:text-dark-on-surface">
                 {lang === 'ar' ? hadith.chapter_title_ar : hadith.chapter_title_en}
               </span>
             </div>
             {hadith.chapter_title_ar !== hadith.chapter_title_en && (
-              <p className="font-h1-hadith text-sm text-on-surface-variant dark:text-dark-on-surface-variant text-right mb-3" dir="rtl">
+              <p
+                className="font-h1-hadith text-sm text-on-surface-variant dark:text-dark-on-surface-variant mb-3"
+                dir={lang === 'ar' ? 'ltr' : 'rtl'}
+                lang={lang === 'ar' ? 'en' : 'ar'}
+              >
                 {lang === 'ar' ? hadith.chapter_title_en : hadith.chapter_title_ar}
               </p>
             )}
             <div className="h-px bg-outline-variant dark:bg-dark-outline-variant mb-4" />
             <p
-              className="font-body-arabic text-xl sm:text-2xl text-on-surface dark:text-dark-on-surface text-right leading-[2.3] py-2 mb-4"
+              className="font-body-arabic text-xl sm:text-2xl text-on-surface dark:text-dark-on-surface leading-[2.3] py-2 mb-4"
               dir="rtl"
+              lang="ar"
             >
               {hadith.hadith_ar_text}
             </p>
             <div className="h-px bg-outline-variant dark:bg-dark-outline-variant mb-4" />
-            <p className="font-body-main text-xl sm:text-2xl text-on-surface dark:text-dark-on-surface leading-relaxed">
+            <p dir="ltr" lang="en" className="font-body-main text-xl sm:text-2xl text-on-surface dark:text-dark-on-surface leading-relaxed">
               {hadith.hadith_en_text}
             </p>
           </div>

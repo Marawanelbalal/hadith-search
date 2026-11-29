@@ -99,7 +99,9 @@ from routers.admin_rounds import router as admin_rounds_router  # noqa: E402
 from routers.annotate import router as annotate_router  # noqa: E402
 from routers.auth import router as auth_router  # noqa: E402
 from routers.kv_pairs import router as kv_pairs_router  # noqa: E402
+from routers.research import router as research_router  # noqa: E402
 
+app.include_router(research_router)  # before admin_router's catch-alls; /admin/benchmark is its own prefix
 app.include_router(admin_router)
 app.include_router(admin_rounds_router)
 app.include_router(annotate_router)
@@ -107,10 +109,8 @@ app.include_router(auth_router)
 app.include_router(kv_pairs_router)
 
 if settings.app_mode != "annotation":
-    from routers.benchmark import router as benchmark_router  # noqa: E402
     from routers.search import router as search_router  # noqa: E402
     app.include_router(search_router)
-    app.include_router(benchmark_router)
 
 
 @app.get("/healthz")

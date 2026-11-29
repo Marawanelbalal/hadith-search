@@ -79,10 +79,15 @@ hadith-search/
 │   │   └── schemas.py            # Pydantic request/response schemas
 │   ├── routers/
 │   │   ├── search.py             # /search endpoints
-│   │   ├── annotation.py         # /annotation endpoints (auth-gated)
-│   │   ├── benchmark.py          # /benchmark endpoints
+│   │   ├── annotate.py           # /annotate: blinded annotator API
+│   │   ├── admin.py              # /admin: accounts, ingestion, catalogue
+│   │   ├── admin_rounds.py       # /admin/rounds: assignment, progress, agreement, export
+│   │   ├── research.py           # /admin/benchmark: metrics from ingested runs
 │   │   ├── auth.py               # /auth endpoints
 │   │   └── kv_pairs.py           # /kv-pairs endpoints
+│   ├── core/                     # settings, DB access, migrations, security
+│   ├── research/                 # ingestion, assignment, agreement, metrics
+│   ├── manage.py                 # admin CLI (migrate, users, ingest, backup)
 │   ├── scripts/
 │   │   ├── build_all.py          # Canonical build orchestrator — run this
 │   │   ├── data_creation.py      # LK loader, reconstruction, DB creation
@@ -397,7 +402,11 @@ The previous whole-query annotation workflow (`/annotation/*`) was removed; its 
 - `GET/POST /search` — all 11 retrieval systems
 - `/annotate/*` — annotator API for validation rounds (signed in, blinded)
 - `/admin/*` — accounts, ingestion, catalogue, validation rounds, agreement and export (admin only)
-- `GET /benchmark/*` — evaluation results, stats, fine-tuned comparison
+- `GET /admin/benchmark` — nDCG/recall/precision/RR per ingested run against a judgment set, with
+  bootstrap CIs, judged coverage and a tag filter; `/admin/benchmark/compare` (paired per-query
+  comparison) and `/admin/benchmark/human-vs-llm` (ranking stability when human grades replace LLM
+  grades). Metrics live in `backend/research/metrics.py` (gain 2^g − 1, standard log2(rank + 1)
+  discount, pool-relative ideal ranking). The old file-based `/benchmark/*` endpoints were removed.
 - `POST /auth/*` — sign in, sign out, current account (signup only with `ALLOW_SIGNUP=1`)
 - `GET/POST /kv-pairs/*` — KV pair verification (signed in to read, admin to verify)
 - `GET /hadith/{id}`, `GET /hadith/random` — single hadith (admin-only in annotation mode)

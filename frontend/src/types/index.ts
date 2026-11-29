@@ -38,22 +38,6 @@ export interface SearchResponse {
   response_time_ms?: number;
 }
 
-export interface Metrics {
-  AP: number;
-  RR: number;
-  'P@20': number;
-  'R@20': number;
-  'F1@20': number;
-  'nDCG@20': number;
-}
-
-export interface QueryBenchmarkResult {
-  'Query Text'?: string;
-  Metrics: Metrics;
-}
-
-export type BenchmarkResults = Record<string, Record<string, QueryBenchmarkResult>>;
-
 export const BOOK_SLUGS = [
   'sahih-al-bukhari',
   'sahih-muslim',

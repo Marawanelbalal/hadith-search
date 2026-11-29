@@ -1,58 +1,11 @@
-import { API_BASE_URL } from './config';
-import { ApiError } from './client';
-import { validateSearchResponse, validateBenchmarkResults } from './validators';
-import type { SearchResponse, BenchmarkResults, SearchRequest } from '../types';
+import { request } from './client';
+import { validateSearchResponse } from './validators';
+import type { SearchResponse, SearchRequest } from '../types';
 
-export { ApiError };
+export { ApiError } from './client';
 
-export const searchHadiths = async (
-  algorithm: string,
-  request: SearchRequest,
-  signal?: AbortSignal
-): Promise<SearchResponse> => {
-  const response = await fetch(`${API_BASE_URL}/search/${algorithm}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(request),
-    signal,
-  });
+export const searchHadiths = async (algorithm: string, body: SearchRequest, signal?: AbortSignal): Promise<SearchResponse> =>
+  validateSearchResponse(await request<unknown>(`/search/${algorithm}`, { method: 'POST', body, signal, auth: false }));
 
-  if (!response.ok) {
-    throw new ApiError(`Search failed: ${response.status} ${response.statusText}`, response.status);
-  }
-
-  const data = await response.json();
-  return validateSearchResponse(data);
-};
-
-export const getBenchmarkResults = async (signal?: AbortSignal): Promise<BenchmarkResults> => {
-  const response = await fetch(`${API_BASE_URL}/benchmark/results`, { signal });
-
-  if (!response.ok) {
-    throw new ApiError(`Benchmark fetch failed: ${response.status}`, response.status);
-  }
-
-  const data = await response.json();
-  return validateBenchmarkResults(data);
-};
-
-export const getBenchmarkQrels = async (signal?: AbortSignal) => {
-  const response = await fetch(`${API_BASE_URL}/benchmark/qrels`, { signal });
-
-  if (!response.ok) {
-    throw new ApiError(`Qrels fetch failed: ${response.status}`, response.status);
-  }
-
-  return response.json();
-};
-
-export const getHadithById = async (id: number | 'random', signal?: AbortSignal) => {
-  const response = await fetch(`${API_BASE_URL}/hadith/${id}`, { signal });
-
-  if (!response.ok) {
-    throw new ApiError(`Hadith fetch failed: ${response.status}`, response.status);
-  }
-
-  return response.json();
-};
-
+export const getHadithById = (id: number | 'random', signal?: AbortSignal) =>
+  request<Record<string, unknown>>(`/hadith/${id}`, { signal });

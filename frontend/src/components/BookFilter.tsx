@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useLanguage } from '../i18n/useLanguage';
 
 interface BookFilterProps {
@@ -17,13 +18,15 @@ const books = [
 
 const BookFilter = ({ value, onChange }: BookFilterProps) => {
   const { t } = useLanguage();
+  const id = useId();
 
   return (
     <div className="relative">
-      <label className="block font-ui-label text-ui-label mb-1 text-on-surface-variant dark:text-dark-on-surface-variant">
+      <label htmlFor={id} className="block font-ui-label text-ui-label mb-1 text-on-surface-variant dark:text-dark-on-surface-variant">
         {t('filter.book')}
       </label>
       <select
+        id={id}
         value={value ?? 'all'}
         onChange={(e) => onChange(e.target.value === 'all' ? null : e.target.value)}
         className="w-full sm:w-auto px-4 py-2.5 bg-surface dark:bg-dark-surface border border-outline dark:border-dark-outline rounded-lg text-on-surface dark:text-dark-on-surface font-ui-label text-ui-label focus:ring-2 focus:ring-primary dark:focus:ring-dark-primary cursor-pointer"

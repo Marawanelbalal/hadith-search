@@ -198,6 +198,57 @@ export interface Overview {
   recent_batches: Batch[];
 }
 
+export type MetricRow = Record<string, number | null>;
+
+export interface BenchmarkSystem {
+  mean: MetricRow;
+  ci: Record<string, [number, number] | null>;
+  per_query: Record<string, MetricRow>;
+  missing_queries: string[];
+}
+
+export interface BenchmarkTable {
+  queries: { query_id: string; text: string | null; tags: string[]; judged: number; relevant: number }[];
+  depths: number[];
+  systems: Record<string, BenchmarkSystem>;
+}
+
+export interface Comparison {
+  a: string;
+  b: string;
+  metric: string;
+  n: number;
+  mean_difference: number | null;
+  ci: [number, number] | null;
+  p_greater: number | null;
+  wins: number;
+  losses: number;
+  ties: number;
+  per_query: { query_id: string; a: number; b: number; difference: number }[];
+}
+
+export interface HumanVsLlm {
+  metric: string;
+  items_with_human_grades: number;
+  kendall_tau: number | null;
+  systems: { system: string; llm: number | null; human: number | null; llm_rank: number; human_rank: number }[];
+}
+
+const query = (params: Record<string, string | number | undefined>) =>
+  new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== '')
+    .map(([k, v]) => [k, String(v)])).toString();
+
+export const benchmarkApi = {
+  options: () => request<{ judgment_sets: string[]; runs: string[]; tags: string[]; rounds: { id: number; name: string }[] }>(
+    '/admin/benchmark/options'),
+  table: (p: { judgment_set?: string; depths: string; tag?: string; bootstrap: number }, signal?: AbortSignal) =>
+    request<BenchmarkTable>(`/admin/benchmark?${query(p)}`, { signal }),
+  compare: (p: { a: string; b: string; metric: string; depths: string; judgment_set?: string; tag?: string }) =>
+    request<Comparison>(`/admin/benchmark/compare?${query(p)}`),
+  humanVsLlm: (p: { round_id: number; metric: string; depths: string; judgment_set?: string }) =>
+    request<HumanVsLlm>(`/admin/benchmark/human-vs-llm?${query(p)}`),
+};
+
 export const adminApi = {
   overview: () => request<Overview>('/admin/overview'),
   users: () => request<{ users: User[] }>('/admin/users'),

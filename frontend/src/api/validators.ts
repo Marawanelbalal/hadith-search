@@ -1,4 +1,4 @@
-import type { SearchResponse, BenchmarkResults } from '../types';
+import type { SearchResponse } from '../types';
 
 export class ValidationError extends Error {
   constructor(message: string) {
@@ -42,30 +42,4 @@ export const validateSearchResponse = (data: unknown): SearchResponse => {
     }
   });
   return { ...(data as unknown as SearchResponse), results } as SearchResponse;
-};
-
-export const validateMetrics = (obj: unknown, path: string): void => {
-  if (!isObject(obj)) throw new ValidationError(`Invalid metrics at ${path}`);
-  const keys = ['AP', 'RR', 'P@20', 'R@20', 'F1@20', 'nDCG@20'];
-  for (const k of keys) {
-    if (!isNumber((obj as Record<string, unknown>)[k])) {
-      throw new ValidationError(`Missing metric ${k} at ${path}`);
-    }
-  }
-};
-
-export const validateBenchmarkResults = (data: unknown): BenchmarkResults => {
-  if (!isObject(data)) throw new ValidationError('Invalid benchmark results: expected object');
-  for (const [algo, queries] of Object.entries(data)) {
-    if (!isObject(queries)) throw new ValidationError(`Invalid benchmark: algorithm ${algo} should be an object`);
-    for (const [queryId, result] of Object.entries(queries)) {
-      if (!isObject(result)) throw new ValidationError(`Invalid benchmark result for ${algo}/${queryId}`);
-      if (result['Query Text'] !== undefined && !isString(result['Query Text'])) {
-        throw new ValidationError(`Invalid Query Text for ${algo}/${queryId}`);
-      }
-      if (!isObject(result.Metrics)) throw new ValidationError(`Missing Metrics for ${algo}/${queryId}`);
-      validateMetrics(result.Metrics, `${algo}/${queryId}/Metrics`);
-    }
-  }
-  return data as unknown as BenchmarkResults;
 };

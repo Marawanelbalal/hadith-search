@@ -15,11 +15,16 @@
 ┌────────────────────────────▼────────────────────────────────┐
 │                    FastAPI Backend (port 8000)                │
 │                                                              │
-│  ┌──────────┐  ┌────────────┐  ┌────────────┐  ┌────────┐  │
-│  │  /search │  │/annotation │  │/benchmark  │  │ /auth  │  │
-│  └────┬─────┘  └─────┬──────┘  └─────┬──────┘  └────────┘  │
-│       │              │               │                       │
-│  ┌────▼──────────────▼───────────────▼──────────────────┐   │
+│  ┌──────────┐  ┌──────────────────────────────┐  ┌────────┐  │
+│  │  /search │  │ /auth  /annotate  /admin/*   │  │/healthz│  │
+│  └────┬─────┘  └──────────────┬───────────────┘  └────────┘  │
+│       │                       │                               │
+│       │        ┌──────────────▼───────────────┐              │
+│       │        │ app.db (SQLite, migrations)  │              │
+│       │        │ accounts, research data,     │              │
+│       │        │ rounds, labels, provenance   │              │
+│       │        └──────────────────────────────┘              │
+│  ┌────▼─────────────────────────────────────────────────┐   │
 │  │                  scripts/search.py                    │   │
 │  │           11 retrieval systems                        │   │
 │  └───────────┬──────────────────────┬────────────────────┘   │
@@ -191,14 +196,20 @@ CREATE INDEX idx_hadiths_book        ON hadiths(Book);
 CREATE INDEX idx_hadiths_grade       ON hadiths(Grade);
 ```
 
-Annotation tables (added by `database.py`):
+The app opens `hadiths.db` read-only. Everything the app writes lives in a separate application
+database, `app.db`, whose schema is defined by append-only migrations in
+`backend/core/migrations/` (applied at startup and by `manage.py migrate`):
 
-```sql
-CREATE TABLE users (id, username, hashed_password, created_at)
-CREATE TABLE query_assignments (id, user_id, query_id, assigned_at)
-CREATE TABLE relevance_grades (id, user_id, query_id, hadith_id, grade, graded_at)
-CREATE TABLE kv_pairs (id, concept, hadith_id, verified, created_at)
-```
+| Migration | Tables |
+| --- | --- |
+| `0001_app_tables.sql` | `annotators` (role, pseudonym, PBKDF2 iterations), `sessions` (token digests, expiry), legacy `assignments`/`annotations`/`annotation_progress`, `kv_pairs` |
+| `0002_import_legacy.py` | Copies annotation/KV data that older versions kept in `hadiths.db` |
+| `0003_research.sql` | `ingest_batches`, `queries`, `query_tags`, `rubrics` (versioned), `pools`, `pool_items` (text snapshots), `judgment_sets`, `judgments`, `runs`, `run_results`, `validation_rounds`, `round_items`, `item_assignments`, `labels`, `label_events`, `onboarding_acks` |
+
+Code map: `core/` (settings, DB access, migrations, security, auth dependencies, accounts),
+`research/ingest/` (validated ingestion), `research/assignment.py`, `research/agreement.py`,
+`research/rounds.py`, `research/metrics.py`, `research/benchmark.py`, and the routers
+`auth`, `annotate`, `admin`, `admin_rounds`, `research` (benchmark), `kv_pairs`, `search`.
 
 ---
 
@@ -215,9 +226,8 @@ This invariant is asserted at the end of `build_embeddings.py`. Any change to th
 `main.py` uses `APP_MODE` to conditionally include routers:
 
 ```python
-if os.getenv("APP_MODE") != "annotation":
+if settings.app_mode != "annotation":
     app.include_router(search_router)
-    app.include_router(benchmark_router)
 ```
 
-This ensures the annotation-only deployment never triggers E5 model import or BM25 index load, keeping RAM usage minimal (~200MB vs ~3GB loaded).
+This ensures the annotation-only deployment never triggers E5 model import or BM25 index load, keeping RAM usage minimal (~200MB vs ~3GB loaded). The annotation deployment is built with `INSTALL_SEARCH=0`, so the ML stack is not even installed; everything it runs needs only `requirements-base.txt`.

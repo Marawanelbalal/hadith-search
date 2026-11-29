@@ -5,6 +5,7 @@ const LINKS = [
   { to: '/dev/admin', key: 'admin.overview', end: true },
   { to: '/dev/admin/ingest', key: 'admin.ingest', end: false },
   { to: '/dev/admin/rounds', key: 'admin.rounds', end: false },
+  { to: '/dev/admin/benchmark', key: 'admin.benchmark', end: false },
   { to: '/dev/admin/users', key: 'admin.users', end: false },
 ];
 

@@ -13,18 +13,22 @@ from collections import Counter
 InvertedIndex = dict[str, list[tuple[int, int]]]
 
 load_dotenv()
-JINA_API_KEY = os.getenv("JINA_API_KEY2")
+# JINA_API_KEY is the documented name; JINA_API_KEY2 is still read for older deployments.
+JINA_API_KEY = os.getenv("JINA_API_KEY") or os.getenv("JINA_API_KEY2")
 JINA_RATE_LIMIT_SECONDS = 30
 _last_jina_call = 0.0
+_jina_lock = __import__("threading").Lock()
 
 
 def wait_for_jina_rate_limit():
+    """Space Jina calls; the lock keeps concurrent requests from racing past the limit."""
     global _last_jina_call
-    now = time.monotonic()
-    elapsed = now - _last_jina_call
-    if _last_jina_call and elapsed < JINA_RATE_LIMIT_SECONDS:
-        time.sleep(JINA_RATE_LIMIT_SECONDS - elapsed)
-    _last_jina_call = time.monotonic()
+    with _jina_lock:
+        now = time.monotonic()
+        elapsed = now - _last_jina_call
+        if _last_jina_call and elapsed < JINA_RATE_LIMIT_SECONDS:
+            time.sleep(JINA_RATE_LIMIT_SECONDS - elapsed)
+        _last_jina_call = time.monotonic()
 
 def ranked_term_overlap(query: str, language: str, inverted_index) -> dict[int, int]:
     query = preprocess_arabic(query) if language == "AR" else preprocess_english(query)
@@ -317,7 +321,7 @@ def cross_encoder_rerank(
     if not valid_ids:
         return {}
     if not JINA_API_KEY:
-        raise RuntimeError("JINA_API_KEY2 is not set; required for Jina cross-encoder reranking")
+        raise RuntimeError("JINA_API_KEY is not set; required for Jina cross-encoder reranking")
     query = normalize_arabic_text(dediac_ar(query)) if language == "AR" else query
     documents = [hadith_texts[hid] for hid in valid_ids]
     wait_for_jina_rate_limit()

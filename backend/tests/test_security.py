@@ -102,3 +102,18 @@ def test_deactivated_account_cannot_sign_in(client, accounts):
 def test_migrations_are_idempotent(client):
     from core.migrate import migrate
     assert migrate() == []
+
+
+def test_rate_limiter_forgets_expired_keys(monkeypatch):
+    """Many one-off usernames must not grow the limiter's memory forever."""
+    from core import security
+    clock = [0.0]
+    monkeypatch.setattr(security.time, 'monotonic', lambda: clock[0])
+    limiter = security.RateLimiter(limit=2, window_seconds=10, max_keys=100)
+    for i in range(100):
+        assert limiter.allow(f'user{i}')
+    clock[0] = 11.0  # every earlier hit is now outside the window
+    for i in range(100, 150):
+        assert limiter.allow(f'user{i}')
+    assert len(limiter._hits) <= 100
+    assert limiter.allow('user149') and not limiter.allow('user149')  # live keys still limited

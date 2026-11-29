@@ -4,6 +4,7 @@ import sqlite3
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 from core.accounts import MIN_PASSWORD, ROLES, create_account, set_active, set_password
 from core.db import get_db, transaction
@@ -113,8 +114,10 @@ async def upload(
         except ValueError as error:
             raise HTTPException(status_code=400, detail='manifest is not valid JSON') from error
     try:
-        return ingest(conn, kind, data, name=name, mode=mode, dry_run=dry_run, actor_id=admin['id'],
-                      filename=file.filename, options={k: v for k, v in options.items() if v is not None})
+        # Parsing and loading a large file is slow, synchronous work: keep it off the event loop.
+        return await run_in_threadpool(
+            ingest, conn, kind, data, name=name, mode=mode, dry_run=dry_run, actor_id=admin['id'],
+            filename=file.filename, options={k: v for k, v in options.items() if v is not None})
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 

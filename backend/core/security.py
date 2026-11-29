@@ -37,15 +37,23 @@ def token_digest(token: str) -> str:
 class RateLimiter:
     """In-process sliding-window limiter (one container, so no shared store is needed)."""
 
-    def __init__(self, limit: int, window_seconds: float):
+    def __init__(self, limit: int, window_seconds: float, max_keys: int = 10_000):
         self.limit = limit
         self.window = window_seconds
+        self.max_keys = max_keys
         self._hits: dict[str, deque] = {}
         self._lock = threading.Lock()
+
+    def _sweep(self, now: float) -> None:
+        """Drop keys whose hits have all aged out, so one-off keys don't accumulate."""
+        for key in [k for k, hits in self._hits.items() if not hits or now - hits[-1] > self.window]:
+            del self._hits[key]
 
     def allow(self, key: str) -> bool:
         now = time.monotonic()
         with self._lock:
+            if key not in self._hits and len(self._hits) >= self.max_keys:
+                self._sweep(now)
             hits = self._hits.setdefault(key, deque())
             while hits and now - hits[0] > self.window:
                 hits.popleft()

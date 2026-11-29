@@ -77,9 +77,10 @@ const SearchBar = ({ onSearch, placeholder, compact = false, initialQuery = '', 
           }`}
           title={manualLang !== null ? 'Manual language selected. Clear input to reset.' : 'Auto-detect active'}
         >
-          <span className={manualLang !== null ? 'opacity-100' : 'opacity-50'}>EN</span>
-          <span className="text-[10px] text-outline dark:text-dark-outline">/</span>
-          <span className={manualLang !== null ? 'opacity-100' : 'opacity-50'}>AR</span>
+          {/* Auto mode is told apart by the border and colour; dimming the text failed contrast. */}
+          <span>EN</span>
+          <span aria-hidden="true" className="text-[10px] text-outline dark:text-dark-outline">/</span>
+          <span>AR</span>
         </button>
         {manualLang !== null && (
           <span className="text-[11px] text-on-surface-variant dark:text-dark-on-surface-variant font-ui-caption">

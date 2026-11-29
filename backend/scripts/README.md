@@ -6,7 +6,7 @@ Run commands from `backend` using `python -m scripts.<group>.<module>`.
 | --- | --- |
 | `corpus` | `data_creation`, `build_full_text_corpus`, `preprocess`, `profile` |
 | `retrieval` | `search`, `loading`, `build_inverted_index`, `build_embeddings` |
-| `benchmark` | `pooling`, `evaluation`, `full_evaluation`, `stats_tests`, `llm_grader`, `llm_validation` |
+| `benchmark` | Private research tooling, git-ignored and not in this repository; `checks.check_evaluation`, `training.finetune_eval` and the pooling step of `build_all` need it |
 | `training` | `finetune`, `finetune_eval`, `kv_generator` |
 | `checks` | `check_core_structure`, `check_evaluation`, `check_full_text_corpus` |
 

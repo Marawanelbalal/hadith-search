@@ -85,9 +85,11 @@ You can also run steps individually:
 | 3 | `python -m scripts.corpus.preprocess` | Tokenizes, lemmatizes, and removes stopwords for full text, isnad, and matn | Adds/updates six `Preprocessed_*` columns |
 | 4 | `python -m scripts.retrieval.build_inverted_index` | Builds BM25 inverted indices over matn only | `english_inverted_index.pkl`, `arabic_inverted_index.pkl`, `document_lengths.pkl` |
 | 5 | `python -m scripts.retrieval.build_embeddings` | Generates dense embeddings using `intfloat/multilingual-e5-large` over matn only | `english_embeddings.npy`, `arabic_embeddings.npy`, `hadith_ids.npy` |
-| 6 | `python -m scripts.benchmark.pooling` | Pools candidate documents for relevance judgment | `qrels_ungraded.json` |
+| 6 | `python -m scripts.benchmark.pooling` | Pools candidate documents for relevance judgment (private module, not in this repository) | `qrels_ungraded.json` |
 
-These are legacy build commands. See [the script guide](backend/scripts/README.md)
+These are legacy build commands. The `scripts.benchmark` research modules are kept outside the public
+repository; the steps and checks that import them (pooling, `checks.check_evaluation`,
+`training.finetune_eval`) run only where that private module is present. See [the script guide](backend/scripts/README.md)
 for grouped modules and the isolated full-narration corpus builder.
 
 > **Note:** Step 5 requires significant VRAM (~12GB recommended). If you don't have a GPU, the script will prompt you before falling back to CPU (extremely slow).

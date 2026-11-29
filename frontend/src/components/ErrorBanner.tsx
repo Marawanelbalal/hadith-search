@@ -1,13 +1,9 @@
-import { useLanguage } from '../i18n/useLanguage';
-
 interface ErrorBannerProps {
   message: string | null;
   onDismiss?: () => void;
 }
 
 const ErrorBanner = ({ message, onDismiss }: ErrorBannerProps) => {
-  const { t } = useLanguage();
-
   if (!message) return null;
 
   return (

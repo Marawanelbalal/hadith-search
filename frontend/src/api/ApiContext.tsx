@@ -16,7 +16,7 @@ interface ApiState {
 }
 
 export interface ApiContextValue extends ApiState {
-  search: (algorithm: string, request: SearchRequest) => Promise<SearchResponse>;
+  search: (algorithm: string, request: SearchRequest, externalSignal?: AbortSignal) => Promise<SearchResponse>;
   getBenchmarks: () => Promise<BenchmarkResults>;
   getQrels: () => Promise<{ qrels: Record<string, { query: string; grades: Record<string, unknown> }> }>;
   getHadith: (id: number) => Promise<Record<string, unknown> | null>;
@@ -82,9 +82,10 @@ export const ApiProvider = ({ children }: { children: ReactNode }) => {
 
     try {
       const result = await searchHadiths(algorithm, request, signal);
-      setLoading((prev) => ({ ...prev, search: false }));
+      if (searchControllerRef.current === controller) setLoading((prev) => ({ ...prev, search: false }));
       return result;
     } catch (err) {
+      if (searchControllerRef.current !== controller) return { number_of_results: 0, results: [] };
       setLoading((prev) => ({ ...prev, search: false }));
       if (err instanceof DOMException && err.name === 'AbortError') {
         return { number_of_results: 0, results: [] };

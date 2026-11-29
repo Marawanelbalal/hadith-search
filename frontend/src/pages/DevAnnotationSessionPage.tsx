@@ -17,6 +17,7 @@ interface Hadith {
 interface AnnotationState {
   query_id: string;
   query: string;
+  rubric: Record<string, string>;
   current_index: number;
   total: number;
   pooled_hadiths: Hadith[];
@@ -25,8 +26,8 @@ interface AnnotationState {
 
 const GRADE_LABELS: Record<number, string> = {
   0: 'Not Relevant',
-  1: 'Relevant',
-  2: 'Highly Relevant',
+  1: 'Partially Relevant',
+  2: 'Directly Relevant',
 };
 
 const GRADE_COLORS: Record<number, string> = {
@@ -88,7 +89,7 @@ const DevAnnotationSessionPage = () => {
     setSaving(true);
     savingRef.current = true;
     try {
-      await authFetch(`${API_BASE_URL}/annotation/${queryId}/label`, {
+      const response = await authFetch(`${API_BASE_URL}/annotation/${queryId}/label`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -97,6 +98,8 @@ const DevAnnotationSessionPage = () => {
           label
         })
       });
+      if (!response.ok) throw new Error('Label was not saved. Please retry.');
+      setError(null);
       lastSavedRef.current = Date.now();
 
       setFlashGrade(null);
@@ -108,7 +111,7 @@ const DevAnnotationSessionPage = () => {
       setSaving(false);
       savingRef.current = false;
     } catch (err) {
-      console.error('Failed to save label:', err);
+      setError(err instanceof Error ? err.message : 'Label was not saved. Please retry.');
       setFlashGrade(null);
       setSaving(false);
       savingRef.current = false;
@@ -225,6 +228,9 @@ const DevAnnotationSessionPage = () => {
           <div className="font-title-md text-on-surface dark:text-dark-on-surface mt-1">
             {state.query}
           </div>
+          <div className="mt-4 space-y-2 text-base">
+            {[2, 1, 0].map(grade => <p key={grade}><strong>{grade} = </strong>{state.rubric?.[String(grade)]}</p>)}
+          </div>
         </div>
 
         {currentHadith ? (
@@ -237,7 +243,6 @@ const DevAnnotationSessionPage = () => {
                 {currentHadith.book && (
                   <div className="text-xs text-on-surface-variant dark:text-dark-on-surface-variant mb-2">
                     {currentHadith.book}
-                    {currentHadith.normalized_grade ? ` • ${currentHadith.normalized_grade}` : ''}
                     {currentHadith.reference ? ` • ${currentHadith.reference}` : ''}
                   </div>
                 )}

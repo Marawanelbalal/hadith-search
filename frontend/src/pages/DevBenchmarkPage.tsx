@@ -25,22 +25,20 @@ const ALGO_LABELS: Record<string, string> = {
 
 const DevBenchmarkPage = () => {
   const { t } = useLanguage();
-  const { getBenchmarks, getQrels, loading, errors, clearError } = useApi();
-  const [qrelData, setQrelData] = useState<{ description: string; qrels: Record<string, { query: string; grades: Record<string, unknown> }> } | null>(null);
+  const { getBenchmarks, loading, errors, clearError } = useApi();
   const [benchmarkResults, setBenchmarkResults] = useState<BenchmarkResults | null>(null);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [qrels, benchmarks] = await Promise.all([getQrels(), getBenchmarks()]);
-        setQrelData(qrels as { description: string; qrels: Record<string, { query: string; grades: Record<string, unknown> }> });
+        const benchmarks = await getBenchmarks();
         setBenchmarkResults(benchmarks);
       } catch {
         // errors handled by ApiContext
       }
     };
     fetchData();
-  }, [getQrels, getBenchmarks]);
+  }, [getBenchmarks]);
 
   return (
     <main className="flex-grow w-full max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-12 flex flex-col gap-12 lg:gap-16 page-enter">
@@ -103,7 +101,7 @@ const DevBenchmarkPage = () => {
       <tbody className="divide-y divide-outline-variant dark:divide-dark-outline-variant">
         {Object.entries(benchmarkResults.BM25)
           .filter(([queryId]) => queryId !== 'MEAN')
-          .map(([queryId, entry], idx) => {
+          .map(([queryId, entry]) => {
             const isArabic = queryId.startsWith('AR');
             return (
               <tr

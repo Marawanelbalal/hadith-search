@@ -47,7 +47,7 @@ const HadithCard = ({ result, rank, lang, onClick }: HadithCardProps) => {
               {hadith.reference}
             </span>
           </div>
-          <h3 className="font-h1-hadith text-sm sm:text-base text-on-surface dark:text-dark-on-surface group-hover:text-primary dark:group-hover:text-dark-primary transition-colors line-clamp-1">
+          <h3 className="font-h1-hadith text-sm sm:text-base text-on-surface dark:text-dark-on-surface group-hover:text-primary dark:group-hover:text-dark-primary transition-colors leading-loose py-1">
             {lang === 'ar' ? hadith.chapter_title_ar : hadith.chapter_title_en}
           </h3>
           {hadith.chapter_title_ar !== hadith.chapter_title_en && lang === 'ar' && (
@@ -62,7 +62,7 @@ const HadithCard = ({ result, rank, lang, onClick }: HadithCardProps) => {
 
       {lang === 'ar' ? (
         <p
-          className="font-body-arabic text-xl sm:text-2xl text-on-surface dark:text-dark-on-surface text-right leading-[1.9]"
+          className="font-body-arabic text-xl sm:text-2xl text-on-surface dark:text-dark-on-surface text-right leading-[2.3] py-2"
           dir="rtl"
         >
           {hadith.hadith_ar_text}

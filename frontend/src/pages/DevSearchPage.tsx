@@ -21,6 +21,7 @@ const DevSearchPage = () => {
   const { search, loading, errors, clearError } = useApi();
   const [searchParams, setSearchParams] = useSearchParams();
   const resultsRef = useRef<HTMLDivElement>(null);
+  const searchSequence = useRef(0);
 
   const [query, setQuery] = useState(searchParams.get('q') || '');
   const [lang, setLang] = useState<Lang>((searchParams.get('lang') as Lang) || 'en');
@@ -41,8 +42,8 @@ const DevSearchPage = () => {
   ) => {
     const effectiveQuery = overrideQuery ?? query;
     const effectiveLang = overrideLang ?? lang;
-    const effectiveGrade = overrideGrade ?? selectedGrade;
-    const effectiveBook = overrideBook ?? selectedBook;
+    const effectiveGrade = overrideGrade === undefined ? selectedGrade : overrideGrade;
+    const effectiveBook = overrideBook === undefined ? selectedBook : overrideBook;
     if (!effectiveQuery.trim()) return;
     const params = new URLSearchParams();
     params.set('q', effectiveQuery);
@@ -58,7 +59,9 @@ const DevSearchPage = () => {
       grade_filter: effectiveGrade,
       book_filter: effectiveBook,
     };
+    const sequence = ++searchSequence.current;
     search(selectedAlgorithm, request).then((response) => {
+      if (sequence !== searchSequence.current) return;
       setRawResults(response.results);
       setResponseTime(response.response_time_ms ?? null);
       setCurrentPage(1);
@@ -118,7 +121,7 @@ const DevSearchPage = () => {
         <h1 className="font-display-lg text-display-lg text-primary dark:text-dark-primary">
           {t('nav.search')}
         </h1>
-        <SearchBar onSearch={handleSearch} initialQuery={query} disabled={loading.search} />
+        <SearchBar onSearch={handleSearch} initialQuery={query} />
       </div>
 
       <div className="flex flex-col sm:flex-row gap-4 flex-wrap items-start sm:items-end">

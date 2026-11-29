@@ -1,4 +1,5 @@
-import { useEffect, useCallback } from 'react';
+import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import type { SearchResult, Lang } from '../types';
 import { GRADE_COLORS, BOOK_DISPLAY_NAMES } from '../constants';
 import { useLanguage } from '../i18n/useLanguage';
@@ -13,23 +14,19 @@ interface HadithModalProps {
 const HadithModal = ({ result, rank, lang, onClose }: HadithModalProps) => {
   const { t } = useLanguage();
 
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    },
-    [onClose]
-  );
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    if (result) {
-      document.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
-    }
+    if (!result) return;
+    const dialog = dialogRef.current;
+    const previousOverflow = document.body.style.overflow;
+    dialog?.showModal();
+    document.body.style.overflow = 'hidden';
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
+      dialog?.close();
+      document.body.style.overflow = previousOverflow;
     };
-  }, [result, handleKeyDown]);
+  }, [result]);
 
   if (!result) return null;
 
@@ -42,14 +39,19 @@ const HadithModal = ({ result, rank, lang, onClose }: HadithModalProps) => {
     return hadith.book;
   };
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in"
-      onClick={onClose}
+  return createPortal(
+    <dialog
+      ref={dialogRef}
+      aria-label={getBookDisplayName()}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-4xl max-h-[90dvh] p-0 border-0 rounded-2xl bg-transparent backdrop:bg-black/60 backdrop:backdrop-blur-sm"
+      onClick={(event) => {
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) onClose();
+      }}
     >
       <div
-        className="bg-surface dark:bg-dark-surface rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-outline dark:border-dark-outline animate-scale-in"
-        onClick={(e) => e.stopPropagation()}
+        className="bg-surface dark:bg-dark-surface rounded-2xl w-full max-h-[90dvh] overflow-y-auto shadow-2xl border border-outline dark:border-dark-outline animate-scale-in"
       >
         <div className="sticky top-0 bg-surface dark:bg-dark-surface border-b border-outline-variant dark:border-dark-outline-variant p-4 sm:p-5 flex items-center justify-between z-10">
           <div className="flex items-center gap-3 flex-wrap">
@@ -70,6 +72,7 @@ const HadithModal = ({ result, rank, lang, onClose }: HadithModalProps) => {
             </div>
           </div>
           <button
+            aria-label="Close"
             onClick={onClose}
             className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded-full hover:bg-surface-container dark:hover:bg-dark-surface-container transition-colors text-on-surface-variant dark:text-dark-on-surface-variant shrink-0"
           >
@@ -110,7 +113,7 @@ const HadithModal = ({ result, rank, lang, onClose }: HadithModalProps) => {
             )}
             <div className="h-px bg-outline-variant dark:bg-dark-outline-variant mb-4" />
             <p
-              className="font-body-arabic text-xl sm:text-2xl text-on-surface dark:text-dark-on-surface text-right leading-[2] mb-4"
+              className="font-body-arabic text-xl sm:text-2xl text-on-surface dark:text-dark-on-surface text-right leading-[2.3] py-2 mb-4"
               dir="rtl"
             >
               {hadith.hadith_ar_text}
@@ -122,7 +125,7 @@ const HadithModal = ({ result, rank, lang, onClose }: HadithModalProps) => {
           </div>
         </div>
       </div>
-    </div>
+    </dialog>, document.body
   );
 };
 

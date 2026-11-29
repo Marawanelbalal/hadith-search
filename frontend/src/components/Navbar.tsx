@@ -32,7 +32,6 @@ const Navbar = ({ mode, onModeChange }: NavbarProps) => {
 
   const handleModeToggle = () => {
     const path = location.pathname;
-    const isLanding = path === '/user/' || path === '/dev/';
     const isSearch = path === '/user/search' || path === '/dev/search';
 
     if (isDev) {

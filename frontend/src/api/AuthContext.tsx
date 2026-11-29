@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { AuthContext, type AuthContextValue, type AuthState } from './auth';
-import { ApiError, readToken, request, TOKEN_KEY } from './client';
+import { ApiError, readToken, request, SESSION_EXPIRED_EVENT, TOKEN_KEY } from './client';
 
 interface SessionResponse {
   token?: string;
@@ -28,6 +28,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     storeToken(null);
     setState(SIGNED_OUT);
   }, []);
+
+  // Any request that finds the session expired ends it here, so route guards send the user to sign in.
+  useEffect(() => {
+    window.addEventListener(SESSION_EXPIRED_EVENT, signOutLocally);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, signOutLocally);
+  }, [signOutLocally]);
 
   const authFetch = useCallback(async (url: string, options?: RequestInit): Promise<Response> => {
     const token = readToken();

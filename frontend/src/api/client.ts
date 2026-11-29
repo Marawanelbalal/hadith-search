@@ -14,7 +14,10 @@ export class ApiError extends Error {
   }
 }
 
-export const isAbort = (err: unknown): boolean => err instanceof DOMException && err.name === 'AbortError';
+/** Fired on `window` when the server rejects the stored token; the auth provider signs out. */
+export const SESSION_EXPIRED_EVENT = 'auth:session-expired';
+
+export const isAbort =(err: unknown): boolean => err instanceof DOMException && err.name === 'AbortError';
 
 export const readToken = (): string | null => {
   try {
@@ -74,6 +77,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
   const data = await safeJson(response);
   if (!response.ok) {
+    // Only a request that carried the token says anything about the session (not a failed sign-in).
+    if (response.status === 401 && token) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
     const detail = detailOf(data);
     throw new ApiError(detail ?? `Request failed (${response.status})`, response.status, detail);
   }

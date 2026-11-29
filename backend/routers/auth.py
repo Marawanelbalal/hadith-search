@@ -1,214 +1,91 @@
-import hashlib
-import secrets
-import json
-import os
-from fastapi import APIRouter, HTTPException, Header, Depends
-from pydantic import BaseModel
-from database import get_db, init_annotation_tables, now_iso
+import logging
+import sqlite3
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from core.accounts import MIN_PASSWORD, create_account, open_session
+from core.db import get_db, transaction
+from core.deps import require_user
+from core.security import (PBKDF2_ITERATIONS, RateLimiter, burn_dummy_hash, hash_password, token_digest,
+                           verify_password)
+from core.settings import get_settings
+from routers.annotation import assigned_queries
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+log = logging.getLogger(__name__)
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA_DIR = os.path.join(BASE_DIR, "data")
-QUERIES_PATH = os.path.join(DATA_DIR, "queries.json")
-
-QUERIES_PER_ANNOTATOR = 2
-ANNOTATORS_PER_QUERY = 3
-
-
-class SignupRequest(BaseModel):
-    username: str
-    password: str
+# Failed or not, every sign-in attempt counts: per account+client and per client.
+_per_account = RateLimiter(limit=10, window_seconds=300)
+_per_client = RateLimiter(limit=50, window_seconds=300)
 
 
 class SigninRequest(BaseModel):
-    username: str
-    password: str
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=256)
 
 
-def hash_password(password: str, salt: str = None) -> tuple[str, str]:
-    if salt is None:
-        salt = secrets.token_hex(16)
-    key = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100000)
-    return key.hex(), salt
+class SignupRequest(BaseModel):
+    username: str = Field(min_length=3, max_length=64, pattern=r'^[A-Za-z0-9_.-]+$')
+    password: str = Field(min_length=MIN_PASSWORD, max_length=256)
 
 
-def verify_password(password: str, stored_hash: str, salt: str) -> bool:
-    key, _ = hash_password(password, salt)
-    return secrets.compare_digest(key, stored_hash)
+def _account(row: sqlite3.Row) -> dict:
+    return {"id": row["id"], "username": row["username"], "role": row["role"], "pseudonym": row["pseudonym"]}
 
 
-def generate_token() -> str:
-    return secrets.token_urlsafe(32)
-
-
-def load_queries() -> dict:
-    with open(QUERIES_PATH, encoding="utf-8") as f:
-        return json.load(f)
-
-
-def auto_assign_queries(annotator_id: int, conn) -> list[str]:
-    cursor = conn.cursor()
-    cursor.execute("SELECT query_id, COUNT(*) as cnt FROM assignments GROUP BY query_id")
-    counts = {row["query_id"]: row["cnt"] for row in cursor.fetchall()}
-
-    all_queries = load_queries()
-    all_query_ids = list(all_queries.keys())
-    sorted_queries = sorted(all_query_ids, key=lambda q: (counts.get(q, 0), q))
-
-    assigned = []
-    for qid in sorted_queries:
-        if counts.get(qid, 0) < ANNOTATORS_PER_QUERY:
-            cursor.execute(
-                "INSERT INTO assignments (annotator_id, query_id, assigned_at) VALUES (?, ?, ?)",
-                (annotator_id, qid, now_iso()),
-            )
-            assigned.append(qid)
-        if len(assigned) >= QUERIES_PER_ANNOTATOR:
-            break
-
-    return assigned
-
-
-def get_current_annotator(authorization: str = Header(...)) -> dict:
-    if not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Invalid authorization header")
-    token = authorization[7:]
-
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute(
-        "SELECT s.annotator_id, a.username FROM sessions s JOIN annotators a ON s.annotator_id = a.id WHERE s.token = ?",
-        (token,),
-    )
-    row = cursor.fetchone()
-    conn.close()
-
-    if not row:
-        raise HTTPException(status_code=401, detail="Invalid or expired token")
-
-    return {"id": row["annotator_id"], "username": row["username"]}
-
-
-def get_annotator_assignments(annotator_id: int, conn) -> list[str]:
-    cursor = conn.cursor()
-    cursor.execute("SELECT query_id FROM assignments WHERE annotator_id = ?", (annotator_id,))
-    return [row["query_id"] for row in cursor.fetchall()]
+def _session_response(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
+    return {
+        "token": open_session(conn, row["id"]),
+        "annotator": _account(row),
+        "assignments": assigned_queries(conn, row["id"]),
+    }
 
 
 @router.post("/signup")
-def signup(req: SignupRequest):
-    if len(req.username) < 3:
-        raise HTTPException(status_code=400, detail="Username must be at least 3 characters")
-    if len(req.password) < 6:
-        raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
-
-    init_annotation_tables()
-
-    conn = get_db()
-    cursor = conn.cursor()
-
-    cursor.execute("SELECT id FROM annotators WHERE username = ?", (req.username,))
-    if cursor.fetchone():
-        conn.close()
-        raise HTTPException(status_code=409, detail="Username already taken")
-
-    pw_hash, pw_salt = hash_password(req.password)
-    cursor.execute(
-        "INSERT INTO annotators (username, password_hash, password_salt, created_at) VALUES (?, ?, ?, ?)",
-        (req.username, pw_hash, pw_salt, now_iso()),
-    )
-    annotator_id = cursor.lastrowid
-
-    assigned = auto_assign_queries(annotator_id, conn)
-
-    token = generate_token()
-    cursor.execute(
-        "INSERT INTO sessions (token, annotator_id, created_at) VALUES (?, ?, ?)",
-        (token, annotator_id, now_iso()),
-    )
-
-    conn.commit()
-
-    all_queries = load_queries()
-    assigned_details = [
-        {"query_id": qid, "query": all_queries.get(qid, "")}
-        for qid in assigned
-    ]
-
-    conn.close()
-
-    return {
-        "token": token,
-        "annotator": {"id": annotator_id, "username": req.username},
-        "assignments": assigned_details,
-    }
+def signup(req: SignupRequest, conn: sqlite3.Connection = Depends(get_db)):
+    # Accounts are created by an admin (manage.py create-user); open signup is opt-in.
+    if not get_settings().allow_signup:
+        raise HTTPException(status_code=404, detail="Not found")
+    try:
+        account_id = create_account(conn, req.username, req.password)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail="Could not create this account") from error
+    row = conn.execute("SELECT * FROM annotators WHERE id = ?", (account_id,)).fetchone()
+    return _session_response(conn, row)
 
 
 @router.post("/signin")
-def signin(req: SigninRequest):
-    init_annotation_tables()
+def signin(req: SigninRequest, request: Request, conn: sqlite3.Connection = Depends(get_db)):
+    client = request.client.host if request.client else "unknown"
+    if not (_per_client.allow(client) and _per_account.allow(f"{client}|{req.username.lower()}")):
+        raise HTTPException(status_code=429, detail="Too many sign-in attempts; try again in a few minutes")
 
-    conn = get_db()
-    cursor = conn.cursor()
-
-    cursor.execute("SELECT id, username, password_hash, password_salt FROM annotators WHERE username = ?", (req.username,))
-    row = cursor.fetchone()
-
-    if not row or not verify_password(req.password, row["password_hash"], row["password_salt"]):
-        conn.close()
+    row = conn.execute("SELECT * FROM annotators WHERE username = ?", (req.username,)).fetchone()
+    if row is None:
+        burn_dummy_hash(req.password)
+    valid = row is not None and verify_password(req.password, row["password_hash"], row["password_salt"],
+                                                row["pw_iterations"])
+    if not valid or not row["is_active"]:
+        log.info("Failed sign-in for %r from %s", req.username, client)
         raise HTTPException(status_code=401, detail="Invalid username or password")
 
-    token = generate_token()
-    cursor.execute(
-        "INSERT INTO sessions (token, annotator_id, created_at) VALUES (?, ?, ?)",
-        (token, row["id"], now_iso()),
-    )
-    conn.commit()
-
-    assigned_ids = get_annotator_assignments(row["id"], conn)
-    all_queries = load_queries()
-    assigned_details = [
-        {"query_id": qid, "query": all_queries.get(qid, "")}
-        for qid in assigned_ids
-    ]
-
-    conn.close()
-
-    return {
-        "token": token,
-        "annotator": {"id": row["id"], "username": row["username"]},
-        "assignments": assigned_details,
-    }
+    if row["pw_iterations"] < PBKDF2_ITERATIONS:
+        digest, salt = hash_password(req.password)
+        with transaction(conn):
+            conn.execute("UPDATE annotators SET password_hash = ?, password_salt = ?, pw_iterations = ? WHERE id = ?",
+                         (digest, salt, PBKDF2_ITERATIONS, row["id"]))
+    _per_account.reset(f"{client}|{req.username.lower()}")
+    return _session_response(conn, row)
 
 
 @router.post("/signout")
-def signout(authorization: str = Header(...)):
-    if not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Invalid authorization header")
-    token = authorization[7:]
-
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("DELETE FROM sessions WHERE token = ?", (token,))
-    conn.commit()
-    conn.close()
-
+def signout(authorization: str | None = Header(None), conn: sqlite3.Connection = Depends(get_db)):
+    if authorization and authorization.startswith("Bearer "):
+        conn.execute("DELETE FROM sessions WHERE token_sha256 = ?", (token_digest(authorization[7:]),))
     return {"success": True}
 
 
 @router.get("/me")
-def me(annotator: dict = Depends(get_current_annotator)):
-    conn = get_db()
-    assigned_ids = get_annotator_assignments(annotator["id"], conn)
-    all_queries = load_queries()
-    assigned_details = [
-        {"query_id": qid, "query": all_queries.get(qid, "")}
-        for qid in assigned_ids
-    ]
-    conn.close()
-
-    return {
-        "annotator": annotator,
-        "assignments": assigned_details,
-    }
+def me(user: dict = Depends(require_user), conn: sqlite3.Connection = Depends(get_db)):
+    return {"annotator": user, "assignments": assigned_queries(conn, user["id"])}

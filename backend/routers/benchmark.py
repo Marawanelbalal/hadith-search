@@ -1,7 +1,10 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from typing import Literal
 import json
 import os
 from scripts.retrieval.loading import get_hadiths_df
+
+FinetuneMode = Literal["triplet", "kv_pairs", "combined"]
 
 router = APIRouter(prefix="/benchmark", tags=["benchmark"])
 
@@ -16,6 +19,8 @@ COMPARISON_RESULTS_PATH = os.path.join(DATA_DIR, "comparison_results.json")
 
 
 def load_json(path: str):
+    if not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="Results file not found; run the evaluation first")
     with open(path, encoding="utf-8") as f:
         return json.load(f)
 
@@ -55,7 +60,7 @@ def benchmark_qrels(hadiths_df=Depends(get_hadiths_df)):
 
 
 @router.get("/finetuned")
-def finetuned_results(mode: str = "combined"):
+def finetuned_results(mode: FinetuneMode = "combined"):
     path = FINETUNED_RESULTS_TEMPLATE.format(mode=mode)
     if not os.path.exists(path):
         return {"error": f"No fine-tuned results found for mode '{mode}'. Run finetune_eval.py first."}
@@ -63,7 +68,7 @@ def finetuned_results(mode: str = "combined"):
 
 
 @router.get("/finetuned-stats")
-def finetuned_stats(mode: str = "combined"):
+def finetuned_stats(mode: FinetuneMode = "combined"):
     path = FINETUNED_STATS_TEMPLATE.format(mode=mode)
     if not os.path.exists(path):
         return {"error": f"No fine-tuned stats found for mode '{mode}'. Run finetune_eval.py first."}

@@ -31,6 +31,12 @@
 | `STATIC_DIR` | (auto-detected) | No | Path to frontend build. Auto-resolved: checks env → `../static` → `../frontend/dist` |
 | `JINA_API_KEY2` | (none) | Only for cross-encoder | Jina API key for `jina-reranker-v3` cross-encoder reranking. Required for `BM25_CROSS_ENCODER` and `FINAL_PIPELINE` systems. (The code currently reads `JINA_API_KEY2`; it will be renamed to `JINA_API_KEY`.) |
 | `FINETUNED_ADAPTER_PATH` | (none) | No | Path to LoRA adapter directory (e.g., `/app/backend/data/finetuned/combined`). When set, base E5 loads + merges adapter. Leave unset for baseline E5. |
+| `APP_DB_PATH` | `backend/data/app.db` | No | Application database (accounts, sessions, labels, KV pairs). Created and migrated at startup. |
+| `CORPUS_DB_PATH` | `backend/data/hadiths.db` | No | Hadith corpus, opened read-only |
+| `SESSION_TTL_HOURS` | `72` | No | Sign-in sessions expire after this many hours without activity |
+| `ALLOW_SIGNUP` | `false` | No | Re-enable open self-signup. Normally accounts are created with `manage.py create-user`. |
+| `MAX_UPLOAD_MB` | `50` | No | Upload size limit for admin ingestion |
+| `LOG_LEVEL` | `INFO` | No | Python logging level |
 | `PYTHONPATH` | `/app/backend` | No (set in Dockerfile) | Python module resolution path |
 | `PYTHONUNBUFFERED` | `1` | No (set in Dockerfile) | Ensures print statements appear in container logs |
 
@@ -236,6 +242,20 @@ After uploading data files, restart the container so the entrypoint re-checks fi
 ```bash
 docker restart hadith-search
 ```
+
+### Step 8: Create the First Admin
+
+Migrations run automatically on start (`/healthz` reports the applied schema version). Accounts
+are created from the command line inside the container:
+
+```bash
+docker exec -it hadith-search python manage.py create-user <admin-name> --role admin
+docker exec -it hadith-search python manage.py create-user <annotator-name>
+docker exec -it hadith-search python manage.py backup --to /app/backend/data/backups/app-$(date +%F).db
+```
+
+Back up `app.db` with `manage.py backup` (a consistent online copy), not by copying the file while
+the app runs.
 
 ---
 

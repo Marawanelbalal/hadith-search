@@ -13,11 +13,11 @@ MISSING=""
 if [ ! -f "$DATA_DIR/hadiths.db" ]; then
     MISSING="$MISSING  - hadiths.db"
 fi
-if [ ! -f "$DATA_DIR/queries.json" ]; then
-    MISSING="$MISSING  - queries.json"
+if [ ! -f "$DATA_DIR/qrels/pooling.json" ]; then
+    MISSING="$MISSING  - qrels/pooling.json"
 fi
-if [ ! -f "$DATA_DIR/qrels_ungraded.json" ]; then
-    MISSING="$MISSING  - qrels_ungraded.json"
+if [ ! -f "$DATA_DIR/qrels/INFO.md" ]; then
+    MISSING="$MISSING  - qrels/INFO.md"
 fi
 
 if [ -n "$MISSING" ]; then
@@ -47,6 +47,9 @@ if [ "$APP_MODE" != "annotation" ]; then
         echo ""
     fi
 fi
+
+echo "Applying database migrations..."
+(cd /app/backend && python manage.py migrate)
 
 echo "Starting uvicorn..."
 exec "$@"

@@ -17,10 +17,10 @@ class Lang(str, Enum):
 
 
 class SearchRequest(BaseModel):
-    query: str
+    query: str = Field(min_length=1, max_length=500)
     lang: Lang = Lang.en
-    grade_filter: str | None = None
-    book_filter: str | None = None
+    grade_filter: str | None = Field(None, max_length=64)
+    book_filter: str | None = Field(None, max_length=128)
 
 
 class Hadith(BaseModel):

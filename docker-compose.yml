@@ -9,15 +9,16 @@ services:
     environment:
       # annotation = lightweight (no E5/index preload), search = lazy E5, research = eager E5
       - APP_MODE=annotation
-      # Comma-separated origins, or * for all (disables credentials)
-      - CORS_ORIGINS=*
+      # Comma-separated origins allowed to call the API from another origin.
+      # Not needed when the frontend is served by this container.
+      - CORS_ORIGINS=http://localhost:5173
       # Path to frontend build (defaults to ../static or ../frontend/dist)
       # - STATIC_DIR=/app/static
       # Jina API keys for cross-encoder reranking (search mode only)
       # - JINA_API_KEY=your_key_here
     volumes:
       # Mount the entire data directory as a persistent volume
-      # Upload hadiths.db, queries.json, qrels_ungraded.json here
+      # Upload hadiths.db and qrels/ (pooling.json, INFO.md) here; app.db is created on first start
       # For search mode: also upload embeddings (.npy) and indexes (.pkl)
       - hadith-data:/app/backend/data
     restart: unless-stopped

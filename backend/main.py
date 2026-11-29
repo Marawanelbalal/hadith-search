@@ -1,134 +1,147 @@
-import sqlite3
+import logging
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(BASE_DIR, ".", "data")
-DB_PATH = os.path.join(DATA_DIR, "hadiths.db")
+from core.db import connect, connect_corpus
+from core.deps import require_admin
+from core.migrate import current_version, migrate
+from core.settings import get_settings
 
-os.makedirs(DATA_DIR, exist_ok=True)
+settings = get_settings()
+logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("hadith")
 
-APP_MODE = os.environ.get("APP_MODE", "search")
-
-CORS_ORIGINS_ENV = os.environ.get("CORS_ORIGINS", "http://localhost:5173,http://192.168.1.6:5173,http://192.168.1.5:5173")
-if CORS_ORIGINS_ENV.strip() == "*":
-    CORS_ALLOW_ORIGINS = ["*"]
-    CORS_ALLOW_CREDENTIALS = False
-else:
-    CORS_ALLOW_ORIGINS = [o.strip() for o in CORS_ORIGINS_ENV.split(",") if o.strip()]
-    CORS_ALLOW_CREDENTIALS = True
+STATIC_DIR = str(settings.static_dir) if settings.static_dir else None
+# Unknown paths under these prefixes are API misses, never the single-page app.
+API_PREFIXES = ("auth", "annotation", "kv-pairs", "search", "benchmark", "hadith", "admin", "healthz", "api")
 
 
-def _resolve_static_dir() -> str | None:
-    env = os.environ.get("STATIC_DIR")
-    if env and os.path.isdir(env):
-        return env
-    candidates = [
-        os.path.join(BASE_DIR, "..", "static"),
-        os.path.join(BASE_DIR, "..", "frontend", "dist"),
-    ]
-    for c in candidates:
-        if os.path.isdir(c):
-            return os.path.abspath(c)
-    return None
-
-
-STATIC_DIR = _resolve_static_dir()
+def _preload_search_data() -> None:
+    from scripts.retrieval.loading import (
+        get_arabic_inverted_index,
+        get_document_lengths,
+        get_english_inverted_index,
+        get_hadith_ids,
+        get_hadiths_df,
+    )
+    for name, loader in (("English inverted index", get_english_inverted_index),
+                         ("Arabic inverted index", get_arabic_inverted_index),
+                         ("Document lengths", get_document_lengths),
+                         ("Hadith IDs", get_hadith_ids),
+                         ("Hadiths DataFrame", get_hadiths_df)):
+        log.info("Loading %s", name)
+        loader()
+    if settings.app_mode == "research":
+        from scripts.retrieval.loading import get_model
+        log.info("Loading sentence-transformer model (research mode)")
+        get_model()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    from database import init_annotation_tables, init_kv_pairs_table
-    init_annotation_tables()
-    init_kv_pairs_table()
-
-    if APP_MODE == "annotation":
-        print("APP_MODE=annotation: skipping model/index preload")
-        yield
-        print("Shutting down...")
-        return
-
-    print("Loading indices and models at startup...")
-    from scripts.retrieval.loading import (
-        get_english_inverted_index,
-        get_arabic_inverted_index,
-        get_document_lengths,
-        get_hadith_ids,
-        get_hadiths_df,
-    )
-    print("  - English inverted index... ", end="", flush=True)
-    get_english_inverted_index()
-    print("done")
-    print("  - Arabic inverted index... ", end="", flush=True)
-    get_arabic_inverted_index()
-    print("done")
-    print("  - Document lengths... ", end="", flush=True)
-    get_document_lengths()
-    print("done")
-    print("  - Hadith IDs... ", end="", flush=True)
-    get_hadith_ids()
-    print("done")
-    print("  - Hadiths DataFrame... ", end="", flush=True)
-    get_hadiths_df()
-    print("done")
-
-    if APP_MODE == "search":
-        print("APP_MODE=search: lazy-loading E5 model on first request")
-    elif APP_MODE == "research":
-        print("  - Sentence Transformer model (intfloat/multilingual-e5-large)... ", end="", flush=True)
-        from scripts.retrieval.loading import get_model
-        get_model()
-        print("done")
+    applied = migrate()
+    if applied:
+        log.info("Applied migrations: %s", ", ".join(applied))
+    if settings.app_mode == "annotation":
+        log.info("APP_MODE=annotation: skipping model/index preload")
     else:
-        print(f"APP_MODE={APP_MODE} (unknown): lazy-loading E5 model on first request")
-
-    if STATIC_DIR:
-        print(f"Serving frontend from: {STATIC_DIR}")
-    else:
-        print("No frontend build found (STATIC_DIR not configured)")
-
-    print("Startup complete. All data loaded.")
+        _preload_search_data()
+    log.info("Serving frontend from %s", STATIC_DIR or "nowhere (no build found)")
     yield
-    print("Shutting down...")
 
 
 app = FastAPI(lifespan=lifespan)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=CORS_ALLOW_ORIGINS,
-    allow_credentials=CORS_ALLOW_CREDENTIALS,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+if settings.cors_origins:
+    # Auth uses a bearer header, not cookies, so credentials are never needed.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.cors_origins),
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
 
-from routers.annotation import router as annotation_router
-from routers.auth import router as auth_router
-from routers.kv_pairs import router as kv_pairs_router
+_SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; "
+        "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    ),
+}
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for name, value in _SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    return response
+
+
+@app.exception_handler(Exception)
+async def unhandled_error(request: Request, error: Exception):
+    log.exception("Unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+
+
+from routers.annotation import router as annotation_router  # noqa: E402
+from routers.auth import router as auth_router  # noqa: E402
+from routers.kv_pairs import router as kv_pairs_router  # noqa: E402
 
 app.include_router(annotation_router)
 app.include_router(auth_router)
 app.include_router(kv_pairs_router)
 
-if APP_MODE != "annotation":
-    from routers.search import router as search_router
-    from routers.benchmark import router as benchmark_router
+if settings.app_mode != "annotation":
+    from routers.benchmark import router as benchmark_router  # noqa: E402
+    from routers.search import router as search_router  # noqa: E402
     app.include_router(search_router)
     app.include_router(benchmark_router)
 
 
-@app.get("/hadith/{hadith_id}")
+@app.get("/healthz")
+def healthz():
+    conn = connect()
+    try:
+        version = current_version(conn)
+    finally:
+        conn.close()
+    return {"status": "ok", "mode": settings.app_mode, "schema": version}
+
+
+# In annotation mode the hadith endpoints are admin-only, so they cannot be used to look up
+# the metadata the blinded annotation view withholds.
+_hadith_guard = [Depends(require_admin)] if settings.app_mode == "annotation" else []
+
+
+def _hadith_row(sql: str, params: tuple = ()) -> dict:
+    conn = connect_corpus()
+    try:
+        row = conn.execute(sql, params).fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Hadith not found")
+    return dict(row)
+
+
+@app.get("/hadith/random", dependencies=_hadith_guard)
+def get_random_hadith():
+    return _hadith_row("SELECT * FROM hadiths ORDER BY RANDOM() LIMIT 1")
+
+
+@app.get("/hadith/{hadith_id}", dependencies=_hadith_guard)
 def get_hadith(hadith_id: int):
-    import pandas as pd
-    connection = sqlite3.connect(DB_PATH)
-    df = pd.read_sql("SELECT * FROM hadiths WHERE id = ?", connection, params=(hadith_id,))
-    if df.empty:
-        return {"error": "not found"}
-    return df.iloc[0].to_dict()
+    return _hadith_row("SELECT * FROM hadiths WHERE id = ?", (hadith_id,))
 
 
 if STATIC_DIR:
@@ -136,9 +149,18 @@ if STATIC_DIR:
     if os.path.isdir(assets_dir):
         app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
-    @app.get("/{full_path:path}")
+    _STATIC_ROOT = os.path.realpath(STATIC_DIR)
+
+    @app.get("/{full_path:path}", include_in_schema=False)
     async def spa_fallback(full_path: str):
-        candidate = os.path.join(STATIC_DIR, full_path)
-        if full_path and os.path.isfile(candidate):
+        if full_path.split("/", 1)[0] in API_PREFIXES:
+            return JSONResponse(status_code=404, content={"detail": "Not found"})
+        candidate = os.path.realpath(os.path.join(_STATIC_ROOT, full_path))
+        # Serve only files inside the build directory; anything that escapes it gets the app shell.
+        try:
+            inside = os.path.commonpath([candidate, _STATIC_ROOT]) == _STATIC_ROOT
+        except ValueError:  # different drives on Windows
+            inside = False
+        if full_path and inside and os.path.isfile(candidate):
             return FileResponse(candidate)
-        return FileResponse(os.path.join(STATIC_DIR, "index.html"))
+        return FileResponse(os.path.join(_STATIC_ROOT, "index.html"))

@@ -295,17 +295,30 @@ Three LoRA adapters are trained on top of `intfloat/multilingual-e5-large`. The 
 
 ## 10. Annotation Platform
 
-**File**: `backend/routers/annotation.py`, `backend/database.py`
+**Files**: `backend/routers/annotation.py`, `backend/routers/auth.py`, `backend/core/`, `backend/manage.py`
 
 The annotation platform is a web UI where human annotators rate hadith relevance for each query.
 
 **Access**: Deployed with `APP_MODE=annotation`. This disables heavy model imports (E5, BM25 loaders) so the app runs on ~200MB RAM.
 
+**Storage**: accounts, sessions, assignments, labels and KV pairs live in the application database
+`backend/data/app.db`, created and upgraded by append-only migrations in `backend/core/migrations/`
+(applied at startup and by `python manage.py migrate`). The corpus `hadiths.db` is opened read-only.
+The first migration copies any annotation/KV data that older versions kept inside `hadiths.db`.
+
+**Accounts**: there is no open signup (set `ALLOW_SIGNUP=1` to re-enable it). An admin creates accounts:
+`python manage.py create-user <name> [--role admin]`; also `reset-password`, `set-role`, `deactivate`,
+`list-users` and `backup --to <path>`. Each account gets a pseudonym (`A001`, ...) for exports.
+Sessions expire after `SESSION_TTL_HOURS` of inactivity (default 72) and only token digests are stored.
+
+**Blinding**: annotators see the hadith text and book name only; grade, reference and chapter
+titles are withheld, and the hadith lookup endpoints are admin-only in annotation mode.
+
 **Flow**:
-1. Annotator signs up → account created, query assignments auto-generated
-2. Annotator works through assigned queries, grading each pooled hadith as relevant (1) or not (0)
-3. Grades are stored per-annotator in `hadiths.db`
-4. The annotation router exports merged qrels and computes inter-annotator Kappa on demand
+1. An admin creates the annotator's account and assignments
+2. Annotator works through assigned queries, grading each pooled hadith 0/1/2 against the query rubric
+3. Grades are stored per-annotator in `app.db`
+4. Admins can compute inter-annotator agreement on demand
 
 **Pooling** (`pooling.py`): Candidates are the union of top-50 results from six selected systems: BM25, BM25_ROCCHIO, COSINE_SIMILARITY, BM25_SEMANTIC_RERANK, BM25_RRF, and FINAL_PIPELINE. Outputs: `qrels_ungraded.json` and `pooling_manifest.json`, including contribution counts and failures. A failed contributor blocks pool export unless partial pooling is explicitly enabled.
 
@@ -339,7 +352,7 @@ The annotation platform is a web UI where human annotators rate hadith relevance
 
 **Generation flow**:
 1. LLM extracts concept-entity pairs from hadith matn text
-2. Generated pairs are stored in `hadiths.db`
+2. Generated pairs are stored in `app.db` (the application database)
 3. Human verifier uses the web UI (`/dev/kv-pairs`) to mark pairs as verified or rejected
 4. Verified pairs are exported to `kv_pairs_verified.json`
 
@@ -372,10 +385,12 @@ The annotation platform is a web UI where human annotators rate hadith relevance
 
 **Routers**:
 - `GET/POST /search` — all 11 retrieval systems
-- `GET /annotation/*` — annotation platform
+- `GET /annotation/*` — annotation platform (signed in; agreement stats are admin-only)
 - `GET /benchmark/*` — evaluation results, stats, fine-tuned comparison
-- `POST /auth/*` — signup, login, token refresh
-- `GET/POST /kv-pairs/*` — KV pair verification
+- `POST /auth/*` — sign in, sign out, current account (signup only with `ALLOW_SIGNUP=1`)
+- `GET/POST /kv-pairs/*` — KV pair verification (signed in to read, admin to verify)
+- `GET /hadith/{id}`, `GET /hadith/random` — single hadith (admin-only in annotation mode)
+- `GET /healthz` — liveness plus applied schema version
 
 ---
 

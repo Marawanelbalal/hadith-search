@@ -1,9 +1,11 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from typing import Optional
+from core.deps import require_admin, require_user
 from database import get_db, now_iso
 
-router = APIRouter(prefix="/kv-pairs", tags=["kv-pairs"])
+# Reading requires a signed-in account; changing a pair's status requires an admin.
+router = APIRouter(prefix="/kv-pairs", tags=["kv-pairs"], dependencies=[Depends(require_user)])
 
 
 class VerifyRequest(BaseModel):
@@ -87,7 +89,7 @@ def kv_pairs_stats():
     }
 
 
-@router.post("/{pair_id}/verify")
+@router.post("/{pair_id}/verify", dependencies=[Depends(require_admin)])
 def verify_kv_pair(pair_id: int, req: VerifyRequest):
     if req.status not in ("verified", "rejected"):
         return {"error": "status must be 'verified' or 'rejected'"}
@@ -107,7 +109,7 @@ def verify_kv_pair(pair_id: int, req: VerifyRequest):
     return {"id": pair_id, "status": req.status}
 
 
-@router.post("/verify-batch")
+@router.post("/verify-batch", dependencies=[Depends(require_admin)])
 def verify_batch(reqs: list[dict]):
     conn = get_db()
     cursor = conn.cursor()

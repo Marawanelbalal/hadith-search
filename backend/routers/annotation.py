@@ -1,7 +1,9 @@
-from fastapi import APIRouter, HTTPException, Header, Depends
+from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
-from database import get_db, init_annotation_tables, now_iso
-from routers.auth import get_current_annotator
+from config.paths import DATA_DIR
+from core.db import connect_corpus, now_iso, transaction
+from core.deps import require_admin, require_user
+from database import get_db
 import sqlite3
 import json
 import os
@@ -9,10 +11,7 @@ import re
 
 router = APIRouter(prefix="/annotation", tags=["annotation"])
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA_DIR = os.path.join(BASE_DIR, "data")
-DB_PATH = os.path.join(DATA_DIR, "hadiths.db")
-
+DATA_DIR = str(DATA_DIR)
 QUERIES_PATH = os.path.join(DATA_DIR, "queries.json")
 QRELS_UNGRADED_PATH = os.path.join(DATA_DIR, "qrels_ungraded.json")
 
@@ -42,43 +41,38 @@ def get_rubric(query_id: str):
     return dict(re.findall(r'^- \*\*([012]) =\*\* (.+)$', match.group(1), re.M))
 
 
+def assigned_queries(conn: sqlite3.Connection, annotator_id: int) -> list[dict]:
+    """Assigned query ids with their text, for the sign-in and /auth/me responses."""
+    rows = conn.execute("SELECT query_id FROM assignments WHERE annotator_id = ?", (annotator_id,)).fetchall()
+    if not rows:
+        return []
+    texts = load_json(QUERIES_PATH)
+    return [{"query_id": row["query_id"], "query": texts.get(row["query_id"], "")} for row in rows]
+
+
+# Blinded view: annotators see the text and the book name only. Grade, reference and chapter
+# titles are withheld because they can anchor a relevance judgment.
+_BLANK = {"normalized_grade": "", "reference": "", "in_book_reference": "",
+          "chapter_title_english": "", "chapter_title_arabic": ""}
+
+
 def get_hadith_texts(hadith_ids: list[int]) -> dict[int, dict]:
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    results = {}
-    for hid in hadith_ids:
-        cursor.execute(
-            """
-            SELECT Arabic_Text, English_Text, Book, Normalized_Grade,
-                   Hadith_Number, Chapter_Number,
-                   Chapter_Title_English, Chapter_Title_Arabic
-            FROM hadiths
-            WHERE id = ?
-            """,
-            (hid,),
-        )
-        row = cursor.fetchone()
-        if row:
-            results[hid] = {
-                "arabic_hadith": row[0] or "",
-                "english_hadith": row[1] or "",
-                "book": row[2] or "",
-                "normalized_grade": "",
-                "reference": str(row[4] or ""),
-                "in_book_reference": str(row[5] or ""),
-                "chapter_title_english": row[6] or "",
-                "chapter_title_arabic": row[7] or "",
-            }
-        else:
-            results[hid] = {
-                "arabic_hadith": "",
-                "english_hadith": "",
-                "book": "",
-                "normalized_grade": "",
-                "reference": "",
-                "in_book_reference": "",
-            }
-    conn.close()
+    results = {hid: {"arabic_hadith": "", "english_hadith": "", "book": "", **_BLANK} for hid in hadith_ids}
+    if not hadith_ids:
+        return results
+    conn = connect_corpus()
+    try:
+        for start in range(0, len(hadith_ids), 500):
+            chunk = hadith_ids[start:start + 500]
+            marks = ",".join("?" * len(chunk))
+            for row in conn.execute(
+                f"SELECT id, Arabic_Text, English_Text, Book FROM hadiths WHERE id IN ({marks})", chunk
+            ):
+                results[row["id"]] = {"arabic_hadith": row["Arabic_Text"] or "",
+                                      "english_hadith": row["English_Text"] or "",
+                                      "book": row["Book"] or "", **_BLANK}
+    finally:
+        conn.close()
     return results
 
 
@@ -126,8 +120,7 @@ class LabelPayload(BaseModel):
 
 
 @router.get("/queries")
-def get_queries(annotator: dict = Depends(get_current_annotator)):
-    init_annotation_tables()
+def get_queries(annotator: dict = Depends(require_user)):
     conn = get_db()
 
     cursor = conn.cursor()
@@ -164,8 +157,7 @@ def get_queries(annotator: dict = Depends(get_current_annotator)):
 
 
 @router.get("/{query_id}/current")
-def get_current_state(query_id: str, annotator: dict = Depends(get_current_annotator)):
-    init_annotation_tables()
+def get_current_state(query_id: str, annotator: dict = Depends(require_user)):
     conn = get_db()
 
     if not verify_assignment(annotator["id"], query_id, conn):
@@ -205,8 +197,7 @@ def get_current_state(query_id: str, annotator: dict = Depends(get_current_annot
 
 
 @router.post("/{query_id}/label")
-def save_label(query_id: str, payload: LabelPayload, annotator: dict = Depends(get_current_annotator)):
-    init_annotation_tables()
+def save_label(query_id: str, payload: LabelPayload, annotator: dict = Depends(require_user)):
     conn = get_db()
 
     if not verify_assignment(annotator["id"], query_id, conn):
@@ -230,29 +221,23 @@ def save_label(query_id: str, payload: LabelPayload, annotator: dict = Depends(g
         raise HTTPException(status_code=400, detail="Label must be 0, 1, or 2")
 
     ts = now_iso()
-    cursor = conn.cursor()
-    cursor.execute(
-        "INSERT INTO annotations (annotator_id, query_id, hadith_id, label, created_at, updated_at) "
-        "VALUES (?, ?, ?, ?, ?, ?) "
-        "ON CONFLICT(annotator_id, query_id, hadith_id) DO UPDATE SET label = ?, updated_at = ?",
-        (annotator["id"], query_id, payload.hadith_id, payload.label, ts, ts, payload.label, ts),
-    )
-
-    next_index = payload.index + 1
-    if next_index < len(pooled):
+    next_index = min(payload.index + 1, len(pooled) - 1)
+    with transaction(conn):
+        conn.execute(
+            "INSERT INTO annotations (annotator_id, query_id, hadith_id, label, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(annotator_id, query_id, hadith_id) DO UPDATE SET label = ?, updated_at = ?",
+            (annotator["id"], query_id, payload.hadith_id, payload.label, ts, ts, payload.label, ts),
+        )
         set_progress(annotator["id"], query_id, next_index, conn)
-    else:
-        set_progress(annotator["id"], query_id, payload.index, conn)
-
-    conn.commit()
     conn.close()
 
-    return {"success": True, "current_index": next_index}
+    # current_index is clamped to the last item; is_last tells the client the pool is finished.
+    return {"success": True, "current_index": next_index, "is_last": payload.index + 1 >= len(pooled)}
 
 
 @router.post("/{query_id}/navigate")
-def navigate(query_id: str, index: int, annotator: dict = Depends(get_current_annotator)):
-    init_annotation_tables()
+def navigate(query_id: str, index: int, annotator: dict = Depends(require_user)):
     conn = get_db()
 
     if not verify_assignment(annotator["id"], query_id, conn):
@@ -277,8 +262,7 @@ def navigate(query_id: str, index: int, annotator: dict = Depends(get_current_an
 
 
 @router.get("/stats/agreement")
-def get_agreement_stats(annotator: dict = Depends(get_current_annotator)):
-    init_annotation_tables()
+def get_agreement_stats(annotator: dict = Depends(require_admin)):
     conn = get_db()
 
     queries_data = load_json(QUERIES_PATH)

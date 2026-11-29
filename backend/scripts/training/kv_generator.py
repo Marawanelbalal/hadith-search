@@ -239,9 +239,9 @@ def generate_all(pairs_per_topic=PAIRS_PER_TOPIC, topics=None):
     print()
 
     from scripts.retrieval.loading import get_english_inverted_index, get_arabic_inverted_index, get_document_lengths
-    from database import init_kv_pairs_table
+    from core.migrate import migrate
 
-    init_kv_pairs_table()
+    migrate()  # the kv_pairs table lives in the application database
 
     print("Loading retrieval resources...")
     en_index = get_english_inverted_index()

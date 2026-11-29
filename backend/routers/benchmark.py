@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 import json
 import os
-from scripts.loading import get_hadiths_df
+from scripts.retrieval.loading import get_hadiths_df
 
 router = APIRouter(prefix="/benchmark", tags=["benchmark"])
 

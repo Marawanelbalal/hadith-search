@@ -21,10 +21,10 @@ WORKDIR /app
 # Install Python dependencies
 COPY requirements.txt .
 # Install CPU-only torch first to avoid pulling CUDA wheels
-RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+RUN pip install torch --index-url https://download.pytorch.org/whl/cpu
 # Install remaining dependencies (torch line removed — already installed)
 RUN grep -v '^torch==' requirements.txt > /tmp/req.txt && \
-    pip install --no-cache-dir -r /tmp/req.txt
+    pip install -r /tmp/req.txt
 
 # Pre-download NLTK data (needed for English preprocessing at search time)
 RUN python -c "import nltk; \

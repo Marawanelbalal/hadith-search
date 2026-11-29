@@ -18,7 +18,7 @@ def init_annotation_tables():
     conn = get_db()
     cursor = conn.cursor()
 
-    cursor.execute("""
+    cursor.execute("""  
         CREATE TABLE IF NOT EXISTS annotators (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             username TEXT UNIQUE NOT NULL,

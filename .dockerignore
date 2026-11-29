@@ -32,7 +32,6 @@ Thumbs.db
 # Docker artifacts
 Dockerfile
 docker-compose.yml
-docker-entrypoint.sh
 .dockerignore
 
 # Documentation (not needed in image)

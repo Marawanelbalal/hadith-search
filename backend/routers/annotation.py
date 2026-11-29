@@ -5,6 +5,7 @@ from routers.auth import get_current_annotator
 import sqlite3
 import json
 import os
+import re
 
 router = APIRouter(prefix="/annotation", tags=["annotation"])
 
@@ -17,10 +18,28 @@ QRELS_UNGRADED_PATH = os.path.join(DATA_DIR, "qrels_ungraded.json")
 
 
 def load_json(path: str):
+    if path in (QUERIES_PATH, QRELS_UNGRADED_PATH):
+        pool_path = os.path.join(DATA_DIR, 'qrels', 'pooling.json')
+        if os.path.exists(pool_path):
+            with open(pool_path, encoding='utf-8') as stream:
+                pool = json.load(stream)
+            if not pool.get('complete'):
+                raise HTTPException(status_code=503, detail='Annotation pool is incomplete')
+            field = 'query' if path == QUERIES_PATH else 'hadith_ids'
+            return {qid: entry[field] for qid, entry in pool['queries'].items()}
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
             return json.load(f)
     return {}
+
+
+def get_rubric(query_id: str):
+    with open(os.path.join(DATA_DIR, 'qrels', 'INFO.md'), encoding='utf-8') as stream:
+        text = stream.read()
+    match = re.search(r'^### ' + re.escape(query_id) + r' —[^\n]*\n(.*?)(?=^### |^## |\Z)', text, re.M | re.S)
+    if not match:
+        raise HTTPException(status_code=503, detail='Query rubric is missing')
+    return dict(re.findall(r'^- \*\*([012]) =\*\* (.+)$', match.group(1), re.M))
 
 
 def get_hadith_texts(hadith_ids: list[int]) -> dict[int, dict]:
@@ -44,7 +63,7 @@ def get_hadith_texts(hadith_ids: list[int]) -> dict[int, dict]:
                 "arabic_hadith": row[0] or "",
                 "english_hadith": row[1] or "",
                 "book": row[2] or "",
-                "normalized_grade": row[3] or "",
+                "normalized_grade": "",
                 "reference": str(row[4] or ""),
                 "in_book_reference": str(row[5] or ""),
                 "chapter_title_english": row[6] or "",
@@ -177,6 +196,7 @@ def get_current_state(query_id: str, annotator: dict = Depends(get_current_annot
     return {
         "query_id": query_id,
         "query": query_text,
+        "rubric": get_rubric(query_id),
         "current_index": current_index,
         "total": len(pooled_ids),
         "pooled_hadiths": pooled_hadiths,
@@ -200,6 +220,10 @@ def save_label(query_id: str, payload: LabelPayload, annotator: dict = Depends(g
 
     qrels_ungraded = load_json(QRELS_UNGRADED_PATH)
     pooled = qrels_ungraded.get(query_id, [])
+
+    if payload.index < 0 or payload.index >= len(pooled) or pooled[payload.index] != payload.hadith_id:
+        conn.close()
+        raise HTTPException(status_code=400, detail="Hadith/index does not belong to this assigned query")
 
     if payload.label not in (0, 1, 2):
         conn.close()

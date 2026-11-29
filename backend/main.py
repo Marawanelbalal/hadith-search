@@ -53,7 +53,7 @@ async def lifespan(app: FastAPI):
         return
 
     print("Loading indices and models at startup...")
-    from scripts.loading import (
+    from scripts.retrieval.loading import (
         get_english_inverted_index,
         get_arabic_inverted_index,
         get_document_lengths,
@@ -80,7 +80,7 @@ async def lifespan(app: FastAPI):
         print("APP_MODE=search: lazy-loading E5 model on first request")
     elif APP_MODE == "research":
         print("  - Sentence Transformer model (intfloat/multilingual-e5-large)... ", end="", flush=True)
-        from scripts.loading import get_model
+        from scripts.retrieval.loading import get_model
         get_model()
         print("done")
     else:

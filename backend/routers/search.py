@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 import time
 
 from models.schemas import SearchRequest, SearchResponse, SearchResult, Hadith
-from scripts.loading import (
+from scripts.retrieval.loading import (
     get_english_inverted_index,
     get_arabic_inverted_index,
     get_document_lengths,
@@ -11,8 +11,9 @@ from scripts.loading import (
     get_hadith_ids,
     get_hadiths_df,
     get_model,
+    get_arabic_model,
 )
-from scripts.search import (
+from scripts.retrieval.search import (
     ranked_term_overlap,
     tf_idf,
     bm25,
@@ -27,6 +28,12 @@ from scripts.search import (
 )
 
 router = APIRouter()
+
+def get_search_model(req: SearchRequest):
+    return get_arabic_model() if req.lang.value == 'ar' else get_model()
+
+def get_search_english_embeddings(req: SearchRequest):
+    return get_english_embeddings() if req.lang.value == 'en' else None
 
 
 def build_results(
@@ -151,10 +158,10 @@ def semantic_rerank(
     english_inverted_index=Depends(get_english_inverted_index),
     arabic_inverted_index=Depends(get_arabic_inverted_index),
     document_lengths=Depends(get_document_lengths),
-    english_embeddings=Depends(get_english_embeddings),
+    english_embeddings=Depends(get_search_english_embeddings),
     arabic_embeddings=Depends(get_arabic_embeddings),
     hadith_ids=Depends(get_hadith_ids),
-    model=Depends(get_model),
+    model=Depends(get_search_model),
     hadiths_df=Depends(get_hadiths_df),
 ):
     t0 = time.perf_counter()
@@ -162,8 +169,8 @@ def semantic_rerank(
     idx = english_inverted_index if lang == "en" else arabic_inverted_index
     embeddings = english_embeddings if lang == "en" else arabic_embeddings
     bm25_results = bm25(req.query, lang.upper(), idx, document_lengths)
-    candidate_ids = list(bm25_results.keys())[:50]
-    raw = semantic_reranker(req.query, lang.upper(), candidate_ids, model, embeddings, hadith_ids, top_k=10)
+    candidate_ids = list(bm25_results.keys())[:500]
+    raw = semantic_reranker(req.query, lang.upper(), candidate_ids, model, embeddings, hadith_ids, top_k=500)
     results = build_results(raw, hadiths_df, req.grade_filter, req.book_filter)
     elapsed = (time.perf_counter() - t0) * 1000
     return SearchResponse(number_of_results=len(results), results=results, response_time_ms=round(elapsed, 2))
@@ -172,16 +179,16 @@ def semantic_rerank(
 @router.post("/search/cosine-similarity", response_model=SearchResponse)
 def cosine_similarity(
     req: SearchRequest,
-    english_embeddings=Depends(get_english_embeddings),
+    english_embeddings=Depends(get_search_english_embeddings),
     arabic_embeddings=Depends(get_arabic_embeddings),
     hadith_ids=Depends(get_hadith_ids),
-    model=Depends(get_model),
+    model=Depends(get_search_model),
     hadiths_df=Depends(get_hadiths_df),
 ):
     t0 = time.perf_counter()
     lang = req.lang.value
     embeddings = english_embeddings if lang == "en" else arabic_embeddings
-    raw = semantic_search_e5(req.query, lang, model, embeddings, hadith_ids, top_k=20)
+    raw = semantic_search_e5(req.query, lang, model, embeddings, hadith_ids, top_k=500)
     results = build_results(raw, hadiths_df, req.grade_filter, req.book_filter)
     elapsed = (time.perf_counter() - t0) * 1000
     return SearchResponse(number_of_results=len(results), results=results, response_time_ms=round(elapsed, 2))
@@ -193,10 +200,10 @@ def semantic_rrf(
     english_inverted_index=Depends(get_english_inverted_index),
     arabic_inverted_index=Depends(get_arabic_inverted_index),
     document_lengths=Depends(get_document_lengths),
-    english_embeddings=Depends(get_english_embeddings),
+    english_embeddings=Depends(get_search_english_embeddings),
     arabic_embeddings=Depends(get_arabic_embeddings),
     hadith_ids=Depends(get_hadith_ids),
-    model=Depends(get_model),
+    model=Depends(get_search_model),
     hadiths_df=Depends(get_hadiths_df),
 ):
     t0 = time.perf_counter()
@@ -207,7 +214,8 @@ def semantic_rrf(
         document_lengths,
         english_embeddings if lang == "en" else arabic_embeddings,
         hadith_ids,
-        model
+        model,
+        top_k=500,
     )
     results = build_results(raw, hadiths_df, req.grade_filter, req.book_filter)
     elapsed = (time.perf_counter() - t0) * 1000
@@ -220,10 +228,10 @@ def final_pipeline(
     english_inverted_index=Depends(get_english_inverted_index),
     arabic_inverted_index=Depends(get_arabic_inverted_index),
     document_lengths=Depends(get_document_lengths),
-    english_embeddings=Depends(get_english_embeddings),
+    english_embeddings=Depends(get_search_english_embeddings),
     arabic_embeddings=Depends(get_arabic_embeddings),
     hadith_ids=Depends(get_hadith_ids),
-    model=Depends(get_model),
+    model=Depends(get_search_model),
     hadiths_df=Depends(get_hadiths_df),
 ):
     t0 = time.perf_counter()
@@ -245,7 +253,7 @@ def final_pipeline(
         eval_ids=eval_ids,
         texts_dict=texts_dict,
     )
-    results = build_results(raw, hadiths_df, req.grade_filter, req.book_filter)
+    results = build_results(raw, hadiths_df, req.grade_filter, req.book_filter, top_k=50)
     elapsed = (time.perf_counter() - t0) * 1000
     return SearchResponse(number_of_results=len(results), results=results, response_time_ms=round(elapsed, 2))
 

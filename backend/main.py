@@ -37,10 +37,15 @@ def _preload_search_data() -> None:
                          ("Hadiths DataFrame", get_hadiths_df)):
         log.info("Loading %s", name)
         loader()
+    from scripts.retrieval.loading import ENGLISH_MISALIGNED, english_embeddings_aligned
+    if not english_embeddings_aligned():
+        log.warning("%s; English dense search will answer 503 until they are rebuilt", ENGLISH_MISALIGNED)
     if settings.app_mode == "research":
-        from scripts.retrieval.loading import get_model
-        log.info("Loading sentence-transformer model (research mode)")
+        from scripts.retrieval.loading import get_arabic_model, get_model
+        log.info("Loading E5 model (research mode)")
         get_model()
+        log.info("Loading QulBERT model (research mode)")
+        get_arabic_model()
 
 
 @asynccontextmanager

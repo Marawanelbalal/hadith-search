@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 import time
 
 from models.schemas import SearchRequest, SearchResponse, SearchResult, Hadith
@@ -12,6 +12,7 @@ from scripts.retrieval.loading import (
     get_hadiths_df,
     get_model,
     get_arabic_model,
+    get_texts_dict,
 )
 from scripts.retrieval.search import (
     ranked_term_overlap,
@@ -33,7 +34,12 @@ def get_search_model(req: SearchRequest):
     return get_arabic_model() if req.lang.value == 'ar' else get_model()
 
 def get_search_english_embeddings(req: SearchRequest):
-    return get_english_embeddings() if req.lang.value == 'en' else None
+    if req.lang.value != 'en':
+        return None
+    try:
+        return get_english_embeddings()
+    except ValueError as exc:  # misaligned with the corpus; logged at startup
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 def build_results(
@@ -240,7 +246,7 @@ def final_pipeline(
     text_col = "English_Text" if lang == "en" else "Arabic_Text"
 
     eval_ids = set(map(int, hadith_ids))
-    texts_dict = hadiths_df[text_col].dropna().astype(str).to_dict()
+    texts_dict = get_texts_dict(text_col)
 
     raw = final_search_pipeline(
         query=req.query,

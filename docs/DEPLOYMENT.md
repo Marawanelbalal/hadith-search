@@ -86,9 +86,14 @@ Restore drill (do it once before the pilot):
 ## 5. Search deployment
 
 Build with `INSTALL_SEARCH=1` and set `APP_MODE=search` (or `research`). Upload the retrieval files to the
-volume: `english_embeddings.npy`, `arabic_embeddings.npy`, `hadith_ids.npy`, `english_inverted_index.pkl`,
-`arabic_inverted_index.pkl`, `document_lengths.pkl` and the embedding folders the configured systems use.
-The entrypoint lists any that are missing. Plan for about 2.5 GB of memory and check the VPS headroom first.
+volume: `english_embeddings.npy` with its `hadith_ids.npy`, `embeddings/qulbert/` (`arabic_embeddings.npy`,
+`hadith_ids.npy`, `metadata.json`), `english_inverted_index.pkl`, `arabic_inverted_index.pkl` and
+`document_lengths.pkl`. The entrypoint lists any that are missing. Plan for about 2.5 GB of memory and check
+the VPS headroom first; `research` mode also loads the E5 and QulBERT models at start.
+
+If the English embeddings were built for a different corpus order, the log says so at start and English
+dense search (`/search/final-pipeline` and the semantic systems) answers 503 until they are rebuilt; sparse
+search keeps working.
 
 ## 6. Troubleshooting
 
@@ -99,3 +104,9 @@ The entrypoint lists any that are missing. Plan for about 2.5 GB of memory and c
 | Sign-in always fails with 429 | Too many attempts from one client; wait five minutes. Behind a proxy, make sure `FORWARDED_ALLOW_IPS` lets the real client IP through |
 | Ingestion fails with 413 | Raise `MAX_UPLOAD_MB` and Traefik's body limit together |
 | "hadith_id is not in the corpus" during ingestion | The uploaded `hadiths.db` is a different corpus build from the one the data was generated against |
+
+## 7. Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request: ruff and pytest on the base install, the
+frontend `npm run check`, hadolint, a `INSTALL_SEARCH=0` image build that must answer `/healthz` and run as
+uid 10001, and gitleaks. It needs no `backend/data`. Deploy only commits whose CI run is green.

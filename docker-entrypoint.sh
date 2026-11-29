@@ -26,9 +26,11 @@ fi
 # For search/research modes, check for the retrieval indexes and embeddings
 if [ "$APP_MODE" != "annotation" ]; then
     SEARCH_MISSING=""
-    for f in english_embeddings.npy arabic_embeddings.npy \
-             english_inverted_index.pkl arabic_inverted_index.pkl \
-             document_lengths.pkl hadith_ids.npy; do
+    # Paths mirror backend/scripts/retrieval/loading.py.
+    for f in english_embeddings.npy hadith_ids.npy \
+             embeddings/qulbert/arabic_embeddings.npy embeddings/qulbert/hadith_ids.npy \
+             embeddings/qulbert/metadata.json \
+             english_inverted_index.pkl arabic_inverted_index.pkl document_lengths.pkl; do
         if [ ! -f "$DATA_DIR/$f" ]; then
             SEARCH_MISSING="$SEARCH_MISSING  - $f"
         fi

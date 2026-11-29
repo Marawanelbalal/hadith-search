@@ -1,13 +1,13 @@
 from dotenv import load_dotenv
 import os
-from scripts.preprocess import preprocess_arabic,preprocess_english,normalize_arabic_text
+from scripts.corpus.preprocess import preprocess_arabic,preprocess_english,normalize_arabic_text
 from camel_tools.utils.dediac import dediac_ar
 import sqlite3
 import numpy as np
 import pandas as pd
 import time
 from math import log
-from scripts.loading import get_english_inverted_index, get_arabic_inverted_index, get_document_lengths, get_hadith_ids, get_hadiths_df
+from scripts.retrieval.loading import get_english_inverted_index, get_arabic_inverted_index, get_document_lengths, get_hadith_ids, get_hadiths_df
 import requests
 from collections import Counter
 InvertedIndex = dict[str, list[tuple[int, int]]]
@@ -204,8 +204,10 @@ def semantic_search_e5(
     """
     Dense semantic retrieval using E5-style query formatting.
     """
-    if language == "AR":
-        query_text = f"query: {normalize_arabic_text(dediac_ar(query))}"
+    if language.upper() == "AR":
+        from scripts.retrieval.loading import get_arabic_model
+        model = get_arabic_model()
+        query_text = normalize_arabic_text(dediac_ar(query))
     else:
         query_text = f"query: {query}"
     query_embedding = model.encode([query_text])[0]
@@ -218,8 +220,10 @@ def semantic_search_e5(
     )
 
 def semantic_reranker(query: str, language : str, candidate_ids: list[int], model, embeddings: np.ndarray, hadith_ids: np.ndarray, top_k: int = 50) -> dict[int, float]:
-    if language == "AR":
-        e5_query = f"query: {normalize_arabic_text(dediac_ar(query))}"
+    if language.upper() == "AR":
+        from scripts.retrieval.loading import get_arabic_model
+        model = get_arabic_model()
+        e5_query = normalize_arabic_text(dediac_ar(query))
     else:
         e5_query = f"query: {query}"
     query_embedding = model.encode([e5_query])[0]
@@ -413,7 +417,7 @@ def final_search_pipeline(
     )
 def get_hadith(hadith_id: int) -> dict:
     
-    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+    BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     DATA_DIR = os.path.join(BASE_DIR, "..", "data")
     DB_PATH = os.path.join(DATA_DIR, "hadiths.db")
 
@@ -433,7 +437,7 @@ def print_top_10_hadiths(hadith_dict : dict[int, float | int]) -> None:
         print(f"Arabic: {hadith['Arabic_Text']}\n")
 
 if __name__ == "__main__":
-    from scripts.loading import get_english_inverted_index, get_arabic_inverted_index, get_document_lengths
+    from scripts.retrieval.loading import get_english_inverted_index, get_arabic_inverted_index, get_document_lengths
     query = input("Enter Query: ")
     language = input("Enter Language: ").upper()
     if language == "EN":

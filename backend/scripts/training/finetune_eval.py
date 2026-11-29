@@ -2,8 +2,8 @@
 Re-encode hadith embeddings with a fine-tuned model and run evaluation.
 
 Usage:
-    python -m scripts.finetune_eval --mode combined
-    python -m scripts.finetune_eval --mode triplet --skip-encode
+    python -m scripts.training.finetune_eval --mode combined
+    python -m scripts.training.finetune_eval --mode triplet --skip-encode
 
 This script:
 1. Loads the fine-tuned model (base E5 + LoRA adapter)
@@ -23,7 +23,7 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 
-SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+SCRIPTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(SCRIPTS_DIR, "..", "data")
 DB_PATH = os.path.join(DATA_DIR, "hadiths.db")
 OUTPUT_DIR = os.path.join(DATA_DIR, "finetuned")
@@ -87,7 +87,7 @@ def reencode_embeddings(adapter_path, batch_size=32):
     print(f"Saved {en_embeddings.shape} -> {en_path}")
 
     print("Encoding Arabic embeddings...")
-    from scripts.preprocess import normalize_arabic_text
+    from scripts.corpus.preprocess import normalize_arabic_text
     from camel_tools.utils.dediac import dediac_ar
     ar_texts = [normalize_arabic_text(dediac_ar(text)) for text in df["Arabic_Matn"]]
     ar_embeddings = []
@@ -110,19 +110,19 @@ def reencode_embeddings(adapter_path, batch_size=32):
 
 def run_evaluation(mode, k=20):
     """Run the evaluation pipeline with the fine-tuned model."""
-    from scripts.search import (
+    from scripts.retrieval.search import (
         ranked_term_overlap, tf_idf, bm25, bm25_with_expansion,
         bm25_tfidf_hybrid, hybrid_with_expansion,
         semantic_reranker, cross_encoder_rerank, semantic_search_e5,
         bm25_semantic_rrf, get_hadith, final_search_pipeline,
     )
-    from scripts.loading import (
+    from scripts.retrieval.loading import (
         get_english_inverted_index, get_arabic_inverted_index,
         get_document_lengths, get_english_embeddings,
         get_arabic_embeddings, get_hadith_ids, get_model,
     )
-    from scripts.evaluation import evaluate_system, _filter_and_rank
-    from scripts.stats_tests import run_analysis, generate_latex_table, filter_graded_queries
+    from scripts.benchmark.evaluation import evaluate_system, _filter_and_rank
+    from scripts.benchmark.stats_tests import run_analysis, generate_latex_table, filter_graded_queries
 
     print(f"=== Evaluation (fine-tuned: {mode}) ===\n")
 
@@ -366,7 +366,7 @@ if __name__ == "__main__":
     if not args.skip_encode:
         reencode_embeddings(adapter_path, args.batch_size)
 
-    from scripts.loading import get_model, get_english_embeddings, get_arabic_embeddings
+    from scripts.retrieval.loading import get_model, get_english_embeddings, get_arabic_embeddings
 
     get_model.cache_clear()
     get_english_embeddings.cache_clear()

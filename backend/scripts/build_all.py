@@ -13,7 +13,7 @@ if BACKEND_DIR not in sys.path:
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-from scripts import data_creation
+from scripts.corpus import data_creation
 
 DATA_DIR = os.path.join(SCRIPTS_DIR, "..", "data")
 DB_PATH = os.path.join(DATA_DIR, "hadiths.db")
@@ -95,22 +95,22 @@ def _make_steps(skip_embeddings):
     steps = [
         {
             "name": "Creating SQLite database from LK Hadith Corpus",
-            "module": "scripts.data_creation",
+            "module": "scripts.corpus.data_creation",
             "markers": [DB_PATH],
         },
         {
             "name": "Profiling loaded corpus",
-            "module": "scripts.profile",
+            "module": "scripts.corpus.profile",
             "always_run": True,
         },
         {
             "name": "Preprocessing full text, isnad, and matn",
-            "module": "scripts.preprocess",
+            "module": "scripts.corpus.preprocess",
             "check": _has_preprocessed_data,
         },
         {
             "name": "Building matn-focused inverted indices",
-            "module": "scripts.build_inverted_index",
+            "module": "scripts.retrieval.build_inverted_index",
             "markers": [
                 os.path.join(DATA_DIR, "english_inverted_index.pkl"),
                 os.path.join(DATA_DIR, "arabic_inverted_index.pkl"),
@@ -123,7 +123,7 @@ def _make_steps(skip_embeddings):
         steps.extend([
             {
                 "name": "Generating dense embeddings",
-                "module": "scripts.build_embeddings",
+                "module": "scripts.retrieval.build_embeddings",
                 "markers": [
                     os.path.join(DATA_DIR, "english_embeddings.npy"),
                     os.path.join(DATA_DIR, "arabic_embeddings.npy"),
@@ -132,7 +132,7 @@ def _make_steps(skip_embeddings):
             },
             {
                 "name": "Pooling candidate qrels",
-                "module": "scripts.pooling",
+                "module": "scripts.benchmark.pooling",
                 "markers": [os.path.join(DATA_DIR, "qrels_ungraded.json")],
             },
         ])

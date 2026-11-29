@@ -25,7 +25,7 @@ from torch.utils.data import Dataset, DataLoader
 from transformers import AutoTokenizer, AutoModel
 from peft import LoraConfig, get_peft_model
 
-SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+SCRIPTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(SCRIPTS_DIR, "..", "data")
 DB_PATH = os.path.join(DATA_DIR, "hadiths.db")
 
@@ -60,7 +60,7 @@ def _format_passage(language, matn):
     if not matn:
         return ""
     if language == "AR":
-        from scripts.preprocess import normalize_arabic_text
+        from scripts.corpus.preprocess import normalize_arabic_text
         from camel_tools.utils.dediac import dediac_ar
         matn = normalize_arabic_text(dediac_ar(matn))
     return f"passage: {matn}"
@@ -115,7 +115,7 @@ def load_triplet_data():
                 continue
             if grade >= 1:
                 if language == "AR":
-                    from scripts.preprocess import normalize_arabic_text
+                    from scripts.corpus.preprocess import normalize_arabic_text
                     from camel_tools.utils.dediac import dediac_ar
                     anchor = f"query: {normalize_arabic_text(dediac_ar(query_text))}"
                 else:
@@ -152,7 +152,7 @@ def load_kv_data():
                 f"kv_{kv.get('id', 0)}_en",
             ))
         if concept_ar and hadith_id in ar_passages:
-            from scripts.preprocess import normalize_arabic_text
+            from scripts.corpus.preprocess import normalize_arabic_text
             from camel_tools.utils.dediac import dediac_ar
             normalized_ar = normalize_arabic_text(dediac_ar(concept_ar))
             pairs.append((

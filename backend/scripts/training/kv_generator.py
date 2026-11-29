@@ -15,7 +15,7 @@ LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4o-mini")
 LLM_MAX_RETRIES = int(os.getenv("LLM_MAX_RETRIES", "3"))
 LLM_TIMEOUT = int(os.getenv("LLM_TIMEOUT", "60"))
 
-SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+SCRIPTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(SCRIPTS_DIR, "..", "data")
 DB_PATH = os.path.join(DATA_DIR, "hadiths.db")
 
@@ -163,7 +163,7 @@ def generate_pairs_for_topic(topic, total_needed, batch_size=BATCH_SIZE):
 
 
 def retrieve_hadith(query_text, language, inverted_index, document_lengths):
-    from scripts.search import bm25
+    from scripts.retrieval.search import bm25
 
     scores = bm25(query_text, language, inverted_index, document_lengths)
     if not scores:
@@ -238,7 +238,7 @@ def generate_all(pairs_per_topic=PAIRS_PER_TOPIC, topics=None):
     print(f"LLM model: {LLM_MODEL}")
     print()
 
-    from scripts.loading import get_english_inverted_index, get_arabic_inverted_index, get_document_lengths
+    from scripts.retrieval.loading import get_english_inverted_index, get_arabic_inverted_index, get_document_lengths
     from database import init_kv_pairs_table
 
     init_kv_pairs_table()

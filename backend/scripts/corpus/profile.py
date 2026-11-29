@@ -7,7 +7,7 @@ import sys
 import pandas as pd
 
 
-SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+SCRIPTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(SCRIPTS_DIR, "..", "data", "hadiths.db")
 DROPPED_ROWS_PATH = os.path.join(SCRIPTS_DIR, "..", "data", "dropped_lk_rows.json")
 

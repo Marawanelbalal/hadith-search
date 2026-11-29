@@ -80,12 +80,15 @@ You can also run steps individually:
 
 | Step | Command | Description | Output |
 |------|---------|-------------|--------|
-| 1 | `python scripts\data_creation.py` | Loads LK Hadith Corpus, applies deterministic reconstruction, and keeps the bilingual matn-complete corpus | `backend/data/hadiths.db` |
-| 2 | `python scripts\profile.py` | Profiles the loaded corpus without modifying it | Console report |
-| 3 | `python scripts\preprocess.py` | Tokenizes, lemmatizes, and removes stopwords for full text, isnad, and matn | Adds/updates six `Preprocessed_*` columns |
-| 4 | `python scripts\build_inverted_index.py` | Builds BM25 inverted indices over matn only | `english_inverted_index.pkl`, `arabic_inverted_index.pkl`, `document_lengths.pkl` |
-| 5 | `python scripts\build_embeddings.py` | Generates dense embeddings using `intfloat/multilingual-e5-large` over chapter title + matn only | `english_embeddings.npy`, `arabic_embeddings.npy`, `hadith_ids.npy` |
-| 6 | `python scripts\pooling.py` | Pools candidate documents for relevance judgment | `qrels_ungraded.json` |
+| 1 | `python -m scripts.corpus.data_creation` | Loads LK Hadith Corpus, applies deterministic reconstruction, and keeps the bilingual matn-complete corpus | `backend/data/hadiths.db` |
+| 2 | `python -m scripts.corpus.profile` | Profiles the loaded corpus without modifying it | Console report |
+| 3 | `python -m scripts.corpus.preprocess` | Tokenizes, lemmatizes, and removes stopwords for full text, isnad, and matn | Adds/updates six `Preprocessed_*` columns |
+| 4 | `python -m scripts.retrieval.build_inverted_index` | Builds BM25 inverted indices over matn only | `english_inverted_index.pkl`, `arabic_inverted_index.pkl`, `document_lengths.pkl` |
+| 5 | `python -m scripts.retrieval.build_embeddings` | Generates dense embeddings using `intfloat/multilingual-e5-large` over matn only | `english_embeddings.npy`, `arabic_embeddings.npy`, `hadith_ids.npy` |
+| 6 | `python -m scripts.benchmark.pooling` | Pools candidate documents for relevance judgment | `qrels_ungraded.json` |
+
+These are legacy build commands. See [the script guide](backend/scripts/README.md)
+for grouped modules and the isolated full-narration corpus builder.
 
 > **Note:** Step 5 requires significant VRAM (~12GB recommended). If you don't have a GPU, the script will prompt you before falling back to CPU (extremely slow).
 

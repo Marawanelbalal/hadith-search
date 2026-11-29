@@ -11,7 +11,7 @@ import pandas as pd
 
 LK_REPO_URL = "https://github.com/ShathaTm/LK-Hadith-Corpus.git"
 
-SCRIPTS_DIR = Path(__file__).resolve().parent
+SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 DATA_DIR = SCRIPTS_DIR.parent / "data"
 DB_PATH = DATA_DIR / "hadiths.db"
 DROPPED_ROWS_PATH = DATA_DIR / "dropped_lk_rows.json"
@@ -248,7 +248,7 @@ def transform_lk_dataframe(df):
         for en_grade, ar_grade in zip(output["English_Grade"], output["Arabic_Grade"])
     ]
 
-    reconstruction_summary = apply_deterministic_reconstruction(output)
+    reconstruction_summary = {}  # Full narration comes directly from LK; do not infer missing text.
     output["Has_English_Content"] = [
         int(any(_has_text(row[column]) for column in ["English_Text", "English_Isnad", "English_Matn"]))
         for _, row in output.iterrows()
@@ -261,7 +261,9 @@ def transform_lk_dataframe(df):
     output["Has_Arabic_Matn"] = output["Arabic_Matn"].map(lambda value: int(_has_text(value)))
 
     output.insert(0, "id_before_drop", range(1, len(output) + 1))
-    output, dropped_rows = drop_rows_missing_bilingual_matn(output)
+    missing_arabic = ~output["Arabic_Text"].map(_has_text)
+    dropped_rows = output.loc[missing_arabic, ["id_before_drop", "LK_Book", "Source_File", "Hadith_Number"]].to_dict("records")
+    output = output.loc[~missing_arabic].drop(columns=["id_before_drop"]).copy()
     output.insert(0, "id", range(1, len(output) + 1))
 
     for column in PREPROCESSING_COLUMNS:
@@ -361,7 +363,7 @@ def create_database(df):
 def write_dropped_rows_audit(dropped_rows):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     payload = {
-        "reason": "missing_bilingual_matn_after_reconstruction",
+        "reason": "missing_arabic_full_text",
         "count": len(dropped_rows),
         "rows": dropped_rows,
     }
@@ -382,7 +384,7 @@ def run():
     print("Reconstruction summary:")
     for key, count in db_df.attrs.get("reconstruction_summary", {}).items():
         print(f"  {key}: {count}")
-    print(f"Dropped rows missing bilingual matn: {len(db_df.attrs.get('dropped_rows', []))}")
+    print(f"Dropped rows missing Arabic full text: {len(db_df.attrs.get('dropped_rows', []))}")
     print("Rows by book:")
     for book, count in db_df["Book"].value_counts().sort_index().items():
         print(f"  {book}: {count}")

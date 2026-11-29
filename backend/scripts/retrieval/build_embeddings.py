@@ -6,13 +6,13 @@ import numpy as np
 import sqlite3
 import pandas as pd
 
-BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
 # Reuse the exact query-side Arabic normalization so passages and queries
 # land in the same token space. Do NOT reimplement these here.
-from scripts.preprocess import normalize_arabic_text
+from scripts.corpus.preprocess import normalize_arabic_text
 from camel_tools.utils.dediac import dediac_ar
 
 
@@ -33,7 +33,7 @@ def normalize_arabic_passage(text):
 
 
 def run():
-    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+    BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     DB_PATH = os.path.join(BASE_DIR, "..", "data", "hadiths.db")
 
     if not torch.cuda.is_available():

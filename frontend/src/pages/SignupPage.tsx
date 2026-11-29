@@ -16,7 +16,7 @@ const SignupPage = () => {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!authLoading && token) navigate('/dev/annotation');
+    if (!authLoading && token) navigate('/dev/annotate');
   }, [authLoading, token, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {

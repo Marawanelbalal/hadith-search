@@ -5,33 +5,25 @@ DATA_DIR="/app/backend/data"
 
 echo "=== Hadith Search Container ==="
 echo "APP_MODE=${APP_MODE:-annotation}"
-echo "PYTHONPATH=${PYTHONPATH:-/app/backend}"
 echo ""
 
-# Check for required data files
-MISSING=""
+# The app runs as an unprivileged user and must be able to write app.db on the volume.
+if ! touch "$DATA_DIR/.write-test" 2>/dev/null; then
+    echo "ERROR: $DATA_DIR is not writable by uid $(id -u)."
+    echo "Volumes created by older (root) images need a one-time ownership fix, e.g.:"
+    echo "  docker run --rm -v <volume>:/data alpine chown -R 10001:10001 /data"
+    exit 1
+fi
+rm -f "$DATA_DIR/.write-test"
+
+# The corpus provides narration text and book names for ingestion checks.
 if [ ! -f "$DATA_DIR/hadiths.db" ]; then
-    MISSING="$MISSING  - hadiths.db"
-fi
-if [ ! -f "$DATA_DIR/qrels/pooling.json" ]; then
-    MISSING="$MISSING  - qrels/pooling.json"
-fi
-if [ ! -f "$DATA_DIR/qrels/INFO.md" ]; then
-    MISSING="$MISSING  - qrels/INFO.md"
-fi
-
-if [ -n "$MISSING" ]; then
-    echo "WARNING: Missing data files in $DATA_DIR:"
-    echo "$MISSING"
-    echo ""
-    echo "Mount the data volume and upload these files."
-    if [ "$APP_MODE" = "annotation" ]; then
-        echo "These files are required for the annotation platform."
-    fi
+    echo "WARNING: $DATA_DIR/hadiths.db is missing. Upload the corpus to the data volume;"
+    echo "ingestion and hadith lookups fail until it is present."
     echo ""
 fi
 
-# For search/research modes, check for additional files
+# For search/research modes, check for the retrieval indexes and embeddings
 if [ "$APP_MODE" != "annotation" ]; then
     SEARCH_MISSING=""
     for f in english_embeddings.npy arabic_embeddings.npy \
@@ -48,6 +40,7 @@ if [ "$APP_MODE" != "annotation" ]; then
     fi
 fi
 
+# Migrations run before the app accepts traffic.
 echo "Applying database migrations..."
 (cd /app/backend && python manage.py migrate)
 

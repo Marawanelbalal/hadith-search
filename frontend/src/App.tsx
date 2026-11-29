@@ -11,8 +11,17 @@ const DevHomePage = lazy(() => import('./pages/DevHomePage'));
 const DevSearchPage = lazy(() => import('./pages/DevSearchPage'));
 const DevBenchmarkPage = lazy(() => import('./pages/DevBenchmarkPage'));
 const DevComparePage = lazy(() => import('./pages/DevComparePage'));
-const DevAnnotationPage = lazy(() => import('./pages/DevAnnotationPage'));
-const DevAnnotationSessionPage = lazy(() => import('./pages/DevAnnotationSessionPage'));
+const AnnotateHomePage = lazy(() => import('./pages/annotate/AnnotateHomePage'));
+const OnboardingPage = lazy(() => import('./pages/annotate/OnboardingPage'));
+const AnnotateItemPage = lazy(() => import('./pages/annotate/AnnotateItemPage'));
+const RoundItemsPage = lazy(() => import('./pages/annotate/RoundItemsPage').then((m) => ({ default: m.RoundItemsPage })));
+const NextItemRedirect = lazy(() => import('./pages/annotate/RoundItemsPage').then((m) => ({ default: m.NextItemRedirect })));
+const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
+const AdminHomePage = lazy(() => import('./pages/admin/AdminHomePage'));
+const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage'));
+const AdminIngestPage = lazy(() => import('./pages/admin/AdminIngestPage'));
+const AdminRoundsPage = lazy(() => import('./pages/admin/AdminRoundsPage'));
+const AdminRoundPage = lazy(() => import('./pages/admin/AdminRoundPage'));
 const KvVerificationPage = lazy(() => import('./pages/KvVerificationPage'));
 const SigninPage = lazy(() => import('./pages/SigninPage'));
 const SignupPage = lazy(() => import('./pages/SignupPage'));
@@ -45,11 +54,22 @@ const App = () => {
           <Route path="search" element={<DevSearchPage />} />
           <Route path="benchmark" element={<RequireAdmin><DevBenchmarkPage /></RequireAdmin>} />
           <Route path="compare" element={<DevComparePage />} />
-          <Route path="annotation" element={<RequireAuth><DevAnnotationPage /></RequireAuth>} />
+          <Route path="annotation" element={<Navigate to="/dev/annotate" replace />} />
           <Route path="annotation/signin" element={<SigninPage />} />
           <Route path="annotation/signup" element={<SignupPage />} />
           <Route path="annotation/guidelines" element={<AnnotationGuidelinesPage />} />
-          <Route path="annotation/:queryId" element={<RequireAuth><DevAnnotationSessionPage /></RequireAuth>} />
+          <Route path="annotate" element={<RequireAuth><AnnotateHomePage /></RequireAuth>} />
+          <Route path="annotate/:roundId/onboarding" element={<RequireAuth><OnboardingPage /></RequireAuth>} />
+          <Route path="annotate/:roundId/next" element={<RequireAuth><NextItemRedirect /></RequireAuth>} />
+          <Route path="annotate/:roundId/items" element={<RequireAuth><RoundItemsPage /></RequireAuth>} />
+          <Route path="annotate/:roundId/item/:assignmentId" element={<RequireAuth><AnnotateItemPage /></RequireAuth>} />
+          <Route path="admin" element={<RequireAdmin><AdminLayout /></RequireAdmin>}>
+            <Route index element={<AdminHomePage />} />
+            <Route path="users" element={<AdminUsersPage />} />
+            <Route path="ingest" element={<AdminIngestPage />} />
+            <Route path="rounds" element={<AdminRoundsPage />} />
+            <Route path="rounds/:roundId" element={<AdminRoundPage />} />
+          </Route>
           <Route path="kv-pairs" element={<RequireAdmin><KvVerificationPage /></RequireAdmin>} />
         </Route>
 

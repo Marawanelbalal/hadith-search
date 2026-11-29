@@ -16,7 +16,7 @@ const SigninPage = () => {
 
   // Return to the page that asked for sign-in (only same-app paths).
   const from = (useLocation().state as { from?: string } | null)?.from;
-  const target = from && from.startsWith('/') && !from.startsWith('//') ? from : '/dev/annotation';
+  const target = from && from.startsWith('/') && !from.startsWith('//') ? from : '/dev/annotate';
 
   useEffect(() => {
     if (!authLoading && token) navigate(target, { replace: true });

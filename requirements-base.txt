@@ -1,0 +1,7 @@
+# Runtime for APP_MODE=annotation: accounts, admin, ingestion and annotation rounds.
+# requirements.txt (the full research/search stack) already includes these pins.
+fastapi==0.135.1
+starlette==0.52.1
+pydantic==2.12.5
+python-multipart==0.0.34
+uvicorn==0.41.0

@@ -9,15 +9,9 @@ export interface Annotator {
   pseudonym: string | null;
 }
 
-export interface Assignment {
-  query_id: string;
-  query: string;
-}
-
 export interface AuthState {
   token: string | null;
   annotator: Annotator | null;
-  assignments: Assignment[];
   loading: boolean;
 }
 

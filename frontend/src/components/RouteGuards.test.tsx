@@ -7,7 +7,7 @@ import { LanguageProvider } from '../i18n/LanguageProvider';
 import { RequireAdmin, RequireAuth } from './RouteGuards';
 
 const auth = (overrides: Partial<AuthContextValue>): AuthContextValue => ({
-  token: null, annotator: null, assignments: [], loading: false, isAdmin: false,
+  token: null, annotator: null, loading: false, isAdmin: false,
   signup: async () => {}, signin: async () => {}, signout: async () => {},
   authFetch: async () => new Response(), refresh: async () => {}, ...overrides,
 });

@@ -2,6 +2,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ThemeToggle } from './ThemeToggle';
 import { LanguageToggle } from './LanguageToggle';
 import { useLanguage } from '../i18n/useLanguage';
+import { useAuth } from '../api/auth';
 import type { AppMode } from '../utils/appMode';
 
 interface NavbarProps {
@@ -13,15 +14,20 @@ const Navbar = ({ mode, onModeChange }: NavbarProps) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useLanguage();
+  const { isAdmin } = useAuth();
   const isDev = mode === 'dev';
 
+  // Admin-only tools are listed for admins only; the backend refuses them for everyone else anyway.
   const navLinks = isDev
     ? [
         { labelKey: 'nav.search', path: '/dev/search', icon: 'search' },
-        { labelKey: 'nav.benchmarks', path: '/dev/benchmark', icon: 'analytics' },
         { labelKey: 'nav.algorithmComparison', path: '/dev/compare', icon: 'compare_arrows' },
-        { labelKey: 'nav.annotation', path: '/dev/annotation', icon: 'edit_note' },
-        { labelKey: 'nav.kvPairs', path: '/dev/kv-pairs', icon: 'fact_check' },
+        { labelKey: 'nav.annotate', path: '/dev/annotate', icon: 'edit_note' },
+        ...(isAdmin ? [
+          { labelKey: 'nav.benchmarks', path: '/dev/benchmark', icon: 'analytics' },
+          { labelKey: 'nav.kvPairs', path: '/dev/kv-pairs', icon: 'fact_check' },
+          { labelKey: 'nav.admin', path: '/dev/admin', icon: 'admin_panel_settings' },
+        ] : []),
       ]
     : [{ labelKey: 'nav.search', path: '/user/search', icon: 'search' }];
 
@@ -62,7 +68,7 @@ const Navbar = ({ mode, onModeChange }: NavbarProps) => {
         </div>
         <nav className="hidden md:flex gap-1 items-center font-ui-label text-ui-label">
           {navLinks.map((item) => {
-            const isActive = location.pathname === item.path;
+            const isActive = location.pathname === item.path || location.pathname.startsWith(`${item.path}/`);
             return (
               <Link
                 key={item.path}

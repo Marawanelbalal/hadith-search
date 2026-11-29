@@ -10,7 +10,6 @@ from core.deps import require_user
 from core.security import (PBKDF2_ITERATIONS, RateLimiter, burn_dummy_hash, hash_password, token_digest,
                            verify_password)
 from core.settings import get_settings
-from routers.annotation import assigned_queries
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 log = logging.getLogger(__name__)
@@ -35,11 +34,7 @@ def _account(row: sqlite3.Row) -> dict:
 
 
 def _session_response(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
-    return {
-        "token": open_session(conn, row["id"]),
-        "annotator": _account(row),
-        "assignments": assigned_queries(conn, row["id"]),
-    }
+    return {"token": open_session(conn, row["id"]), "annotator": _account(row)}
 
 
 @router.post("/signup")
@@ -87,5 +82,5 @@ def signout(authorization: str | None = Header(None), conn: sqlite3.Connection =
 
 
 @router.get("/me")
-def me(user: dict = Depends(require_user), conn: sqlite3.Connection = Depends(get_db)):
-    return {"annotator": user, "assignments": assigned_queries(conn, user["id"])}
+def me(user: dict = Depends(require_user)):
+    return {"annotator": user}

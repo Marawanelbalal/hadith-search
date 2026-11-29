@@ -18,7 +18,8 @@ log = logging.getLogger("hadith")
 
 STATIC_DIR = str(settings.static_dir) if settings.static_dir else None
 # Unknown paths under these prefixes are API misses, never the single-page app.
-API_PREFIXES = ("auth", "annotation", "kv-pairs", "search", "benchmark", "hadith", "admin", "healthz", "api")
+API_PREFIXES = ("auth", "annotate", "annotation", "kv-pairs", "search", "benchmark", "hadith", "admin", "healthz",
+                "api")
 
 
 def _preload_search_data() -> None:
@@ -94,12 +95,14 @@ async def unhandled_error(request: Request, error: Exception):
 
 
 from routers.admin import router as admin_router  # noqa: E402
-from routers.annotation import router as annotation_router  # noqa: E402
+from routers.admin_rounds import router as admin_rounds_router  # noqa: E402
+from routers.annotate import router as annotate_router  # noqa: E402
 from routers.auth import router as auth_router  # noqa: E402
 from routers.kv_pairs import router as kv_pairs_router  # noqa: E402
 
 app.include_router(admin_router)
-app.include_router(annotation_router)
+app.include_router(admin_rounds_router)
+app.include_router(annotate_router)
 app.include_router(auth_router)
 app.include_router(kv_pairs_router)
 

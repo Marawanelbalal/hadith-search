@@ -311,14 +311,24 @@ The first migration copies any annotation/KV data that older versions kept insid
 `list-users` and `backup --to <path>`. Each account gets a pseudonym (`A001`, ...) for exports.
 Sessions expire after `SESSION_TTL_HOURS` of inactivity (default 72) and only token digests are stored.
 
-**Blinding**: annotators see the hadith text and book name only; grade, reference and chapter
-titles are withheld, and the hadith lookup endpoints are admin-only in annotation mode.
+**Blinding**: annotators see the query, its rubric, the narration text and the book name only.
+Items are addressed by an opaque assignment id; hadith ids, strata, weights, LLM grades and other
+annotators' labels never reach them, and the hadith lookup endpoints are admin-only in annotation mode.
 
-**Flow**:
-1. An admin creates the annotator's account and assignments
-2. Annotator works through assigned queries, grading each pooled hadith 0/1/2 against the query rubric
-3. Grades are stored per-annotator in `app.db`
-4. Admins can compute inter-annotator agreement on demand
+**Flow** (validation rounds, `backend/routers/annotate.py` and `admin_rounds.py`):
+1. The admin ingests a validation sample (`docs/INGESTION.md`), which creates a draft round with
+   per-item weights, strata and overlap/pilot flags (admin-only).
+2. The admin assigns the items (`research/assignment.py`: overlap items to k annotators, the rest
+   dealt evenly across strata, each queue grouped by query), writes the round guidelines and opens it.
+3. Annotators read and confirm the guidelines (re-confirmation is required when they change), then
+   grade items 0/1/2 against the query rubric, or mark them unresolved or skipped. Grades 1 and 2
+   need the supporting words selected from the narration. Active time per item is recorded.
+4. The admin follows progress, reads agreement (`research/agreement.py`: quadratic-weighted kappa,
+   ordinal Krippendorff's alpha, design-weighted LLM-vs-human comparison, per stratum and annotator)
+   and exports labels with pseudonyms, optionally unblinded with weights, strata and LLM grades.
+
+The previous whole-query annotation workflow (`/annotation/*`) was removed; its tables are kept in
+`app.db` as history.
 
 **Pooling** (`pooling.py`): Candidates are the union of top-50 results from six selected systems: BM25, BM25_ROCCHIO, COSINE_SIMILARITY, BM25_SEMANTIC_RERANK, BM25_RRF, and FINAL_PIPELINE. Outputs: `qrels_ungraded.json` and `pooling_manifest.json`, including contribution counts and failures. A failed contributor blocks pool export unless partial pooling is explicitly enabled.
 
@@ -385,7 +395,8 @@ titles are withheld, and the hadith lookup endpoints are admin-only in annotatio
 
 **Routers**:
 - `GET/POST /search` — all 11 retrieval systems
-- `GET /annotation/*` — annotation platform (signed in; agreement stats are admin-only)
+- `/annotate/*` — annotator API for validation rounds (signed in, blinded)
+- `/admin/*` — accounts, ingestion, catalogue, validation rounds, agreement and export (admin only)
 - `GET /benchmark/*` — evaluation results, stats, fine-tuned comparison
 - `POST /auth/*` — sign in, sign out, current account (signup only with `ALLOW_SIGNUP=1`)
 - `GET/POST /kv-pairs/*` — KV pair verification (signed in to read, admin to verify)

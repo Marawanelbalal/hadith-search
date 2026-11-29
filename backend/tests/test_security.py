@@ -9,7 +9,7 @@ def test_static_traversal_serves_app_shell(client):
 
 
 def test_unknown_api_path_is_json_404(client):
-    response = client.get('/annotation/nope/deeper')
+    response = client.get('/annotate/nope/deeper')
     assert response.status_code in (404, 401)
     assert response.headers['content-type'].startswith('application/json')
 
@@ -41,8 +41,9 @@ def test_kv_mutations_need_admin(client, accounts):
     assert client.post('/kv-pairs/verify-batch', json=[], headers=accounts['worker']).status_code == 403
 
 
-def test_agreement_and_hadith_lookup_need_admin_in_annotation_mode(client, accounts):
-    assert client.get('/annotation/stats/agreement', headers=accounts['worker']).status_code == 403
+def test_admin_routes_and_hadith_lookup_need_admin_in_annotation_mode(client, accounts):
+    assert client.get('/admin/rounds', headers=accounts['worker']).status_code == 403
+    assert client.get('/admin/users', headers=accounts['worker']).status_code == 403
     assert client.get('/hadith/1', headers=accounts['worker']).status_code == 403
     assert client.get('/hadith/1', headers=accounts['admin']).status_code == 200
     assert client.get('/hadith/999', headers=accounts['admin']).status_code == 404
@@ -96,13 +97,6 @@ def test_deactivated_account_cannot_sign_in(client, accounts):
     assert client.get('/auth/me', headers=accounts['worker']).status_code == 401
     response = client.post('/auth/signin', json={'username': 'worker1', 'password': 'worker-password-1'})
     assert response.status_code == 401
-
-
-def test_annotation_view_is_blinded(client, accounts):
-    from routers.annotation import get_hadith_texts
-    item = get_hadith_texts([1])[1]
-    assert item['book'] == 'Book A' and item['arabic_hadith'] == 'نص'
-    assert item['normalized_grade'] == item['reference'] == item['chapter_title_arabic'] == ''
 
 
 def test_migrations_are_idempotent(client):

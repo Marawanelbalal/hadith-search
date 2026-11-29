@@ -5,10 +5,9 @@ import { ApiError, readToken, request, TOKEN_KEY } from './client';
 interface SessionResponse {
   token?: string;
   annotator: AuthState['annotator'];
-  assignments: AuthState['assignments'];
 }
 
-const SIGNED_OUT: AuthState = { token: null, annotator: null, assignments: [], loading: false };
+const SIGNED_OUT: AuthState = { token: null, annotator: null, loading: false };
 
 const storeToken = (token: string | null) => {
   try {
@@ -22,7 +21,7 @@ const storeToken = (token: string | null) => {
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [state, setState] = useState<AuthState>(() => {
     const token = readToken();
-    return { token, annotator: null, assignments: [], loading: token !== null };
+    return { token, annotator: null, loading: token !== null };
   });
 
   const signOutLocally = useCallback(() => {
@@ -42,7 +41,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const loadSession = useCallback(async (token: string) => {
     try {
       const data = await request<SessionResponse>('/auth/me');
-      setState({ token, annotator: data.annotator, assignments: data.assignments, loading: false });
+      setState({ token, annotator: data.annotator, loading: false });
     } catch (err) {
       // Only a rejected token signs the user out; a network blip keeps the session.
       if (err instanceof ApiError && err.status === 401) signOutLocally();
@@ -56,7 +55,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     let active = true;
     request<SessionResponse>('/auth/me')
       .then((data) => {
-        if (active) setState({ token, annotator: data.annotator, assignments: data.assignments, loading: false });
+        if (active) setState({ token, annotator: data.annotator, loading: false });
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -71,7 +70,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const startSession = useCallback((data: SessionResponse) => {
     if (!data.token) throw new ApiError('No session token returned', 500);
     storeToken(data.token);
-    setState({ token: data.token, annotator: data.annotator, assignments: data.assignments, loading: false });
+    setState({ token: data.token, annotator: data.annotator, loading: false });
   }, []);
 
   const signup = useCallback(async (username: string, password: string) => {

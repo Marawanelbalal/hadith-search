@@ -33,3 +33,31 @@ __pycache__/
 pytest_cache
 /__pycache__/
 *.pyc
+kaggle.json
+
+# Private research material (public repo): benchmark tooling, research docs,
+# notebooks, reports. Keep local; never commit queries, rubrics, prompts or results.
+private/
+backend/scripts/benchmark/*
+!backend/scripts/benchmark/__init__.py
+!backend/scripts/benchmark/pooling.py
+!backend/scripts/benchmark/evaluation.py
+!backend/scripts/benchmark/full_evaluation.py
+!backend/scripts/benchmark/stats_tests.py
+!backend/scripts/benchmark/llm_grader.py
+!backend/scripts/benchmark/llm_validation.py
+backend/scripts/checks/audit_final_pool.py
+backend/scripts/checks/check_bm25_queries.py
+backend/scripts/checks/check_chunked_pool.py
+backend/scripts/checks/check_pool_order.py
+backend/scripts/checks/pool_overlap.py
+PLAN.md
+OWNERSHIP_GUIDE.md
+count_corpus_domains.py
+docs/report/
+docs/PROJECT_DOCUMENTATION.md
+docs/MODEL_INVESTIGATION.md
+docs/CAMELBERT_EMBEDDING_RESEARCH.md
+docs/LEMMATIZATION_ANALYSIS.md
+docs/corpus-domain-counts.json
+notebooks/

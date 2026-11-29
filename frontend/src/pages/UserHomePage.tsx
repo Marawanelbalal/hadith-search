@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import IslamicMotif from '../components/IslamicMotif';
 import SearchBar from '../components/SearchBar';
@@ -10,20 +10,11 @@ import { useLanguage } from '../i18n/useLanguage';
 import { getAppMode } from '../components/Navbar';
 import type { Lang } from '../types';
 
-const HOTD_ID_KEY = 'hotd_id';
-
 const UserHomePage = () => {
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const [selectedGrade, setSelectedGrade] = useState<string | null>(null);
   const [selectedBook, setSelectedBook] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!sessionStorage.getItem(HOTD_ID_KEY)) {
-      const randomId = Math.floor(Math.random() * 33738) + 1;
-      sessionStorage.setItem(HOTD_ID_KEY, String(randomId));
-    }
-  }, []);
 
   const handleSearch = (query: string, lang: Lang) => {
     const mode = getAppMode();

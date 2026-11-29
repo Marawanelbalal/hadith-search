@@ -19,7 +19,7 @@ export interface ApiContextValue extends ApiState {
   search: (algorithm: string, request: SearchRequest, externalSignal?: AbortSignal) => Promise<SearchResponse>;
   getBenchmarks: () => Promise<BenchmarkResults>;
   getQrels: () => Promise<{ qrels: Record<string, { query: string; grades: Record<string, unknown> }> }>;
-  getHadith: (id: number) => Promise<Record<string, unknown> | null>;
+  getHadith: (id: number | 'random') => Promise<Record<string, unknown> | null>;
   cancelSearch: () => void;
   cancelBenchmarks: () => void;
   cancelHadith: () => void;
@@ -146,7 +146,7 @@ export const ApiProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
-  const getHadith = useCallback(async (id: number) => {
+  const getHadith = useCallback(async (id: number | 'random') => {
     if (hadithControllerRef.current) {
       hadithControllerRef.current.abort();
     }

@@ -13,15 +13,23 @@ const HadithOfTheDay = () => {
   const [hadith, setHadith] = useState<Record<string, unknown> | null>(null);
 
   useEffect(() => {
-    let id = sessionStorage.getItem(HOTD_ID_KEY);
-    if (!id) {
-      const randomId = Math.floor(Math.random() * 33738) + 1;
-      id = String(randomId);
-      sessionStorage.setItem(HOTD_ID_KEY, id);
+    // Keep the same hadith for the browser session; the server picks a random one from the
+    // corpus that is actually loaded, so ids never fall outside it.
+    let stored: string | null = null;
+    try {
+      stored = sessionStorage.getItem(HOTD_ID_KEY);
+    } catch {
+      stored = null;
     }
-
-    getHadith(Number(id)).then((result) => {
-      if (result) setHadith(result);
+    const id = stored && /^\d+$/.test(stored) ? Number(stored) : 'random';
+    getHadith(id).then((found) => (found || id === 'random' ? found : getHadith('random'))).then((result) => {
+      if (!result) return;
+      setHadith(result);
+      try {
+        if (typeof result.id === 'number') sessionStorage.setItem(HOTD_ID_KEY, String(result.id));
+      } catch {
+        // storage unavailable: a new random hadith next time is fine
+      }
     });
   }, [getHadith]);
 

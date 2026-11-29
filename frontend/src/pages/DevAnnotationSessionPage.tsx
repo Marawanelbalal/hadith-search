@@ -44,6 +44,8 @@ const DevAnnotationSessionPage = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Save and navigation failures are shown inline; they must not replace the session screen.
+  const [actionError, setActionError] = useState<string | null>(null);
   const [flashGrade, setFlashGrade] = useState<number | null>(null);
   const lastSavedRef = useRef<number>(0);
   const savingRef = useRef(false);
@@ -99,19 +101,21 @@ const DevAnnotationSessionPage = () => {
         })
       });
       if (!response.ok) throw new Error('Label was not saved. Please retry.');
-      setError(null);
+      const saved: { current_index: number } = await response.json();
+      setActionError(null);
       lastSavedRef.current = Date.now();
 
       setFlashGrade(null);
       setState(prev => prev ? {
         ...prev,
         labels: { ...prev.labels, [String(hadith.hadith_id)]: label },
-        current_index: index + 1
+        // The server clamps the index to the last item, so the counter never shows N+1 / N.
+        current_index: Math.min(saved.current_index, prev.total - 1)
       } : null);
       setSaving(false);
       savingRef.current = false;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Label was not saved. Please retry.');
+      setActionError(err instanceof Error ? err.message : 'Label was not saved. Please retry.');
       setFlashGrade(null);
       setSaving(false);
       savingRef.current = false;
@@ -123,12 +127,14 @@ const DevAnnotationSessionPage = () => {
     if (index < 0 || index >= state.total) return;
 
     try {
-      await authFetch(`${API_BASE_URL}/annotation/${queryId}/navigate?index=${index}`, {
+      const response = await authFetch(`${API_BASE_URL}/annotation/${queryId}/navigate?index=${index}`, {
         method: 'POST'
       });
+      if (!response.ok) throw new Error('Could not move to that item. Please retry.');
+      setActionError(null);
       setState(prev => prev ? { ...prev, current_index: index } : null);
     } catch (err) {
-      console.error('Failed to navigate:', err);
+      setActionError(err instanceof Error ? err.message : 'Could not move to that item. Please retry.');
     }
   };
 
@@ -136,6 +142,10 @@ const DevAnnotationSessionPage = () => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!state) return;
       if (savingRef.current) return;
+      // Leave browser shortcuts, held keys and typing in form fields alone.
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
 
       if (e.key === 'ArrowRight') {
         navigateTo(state.current_index + 1);
@@ -148,7 +158,7 @@ const DevAnnotationSessionPage = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [state]);
+  }, [state, navigateTo, saveLabel]);
 
   if (authLoading || loading) return <LoadingSpinner />;
 
@@ -202,6 +212,13 @@ const DevAnnotationSessionPage = () => {
           </div>
         </div>
       </div>
+
+      {actionError && (
+        <div role="alert" className="flex items-center justify-between gap-4 bg-error-container text-on-error-container p-3 rounded-lg">
+          <span>{actionError}</span>
+          <button onClick={() => setActionError(null)} className="font-semibold hover:underline">Dismiss</button>
+        </div>
+      )}
 
       <div className="w-full bg-surface-variant dark:bg-dark-surface-variant rounded-full h-2">
         <div

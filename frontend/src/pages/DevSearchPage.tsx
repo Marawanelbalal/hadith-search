@@ -39,16 +39,18 @@ const DevSearchPage = () => {
     overrideLang?: Lang,
     overrideGrade?: string | null,
     overrideBook?: string | null,
+    overrideAlgorithm?: string,
   ) => {
     const effectiveQuery = overrideQuery ?? query;
     const effectiveLang = overrideLang ?? lang;
     const effectiveGrade = overrideGrade === undefined ? selectedGrade : overrideGrade;
     const effectiveBook = overrideBook === undefined ? selectedBook : overrideBook;
+    const effectiveAlgorithm = overrideAlgorithm ?? selectedAlgorithm;
     if (!effectiveQuery.trim()) return;
     const params = new URLSearchParams();
     params.set('q', effectiveQuery);
     params.set('lang', effectiveLang);
-    params.set('algorithm', selectedAlgorithm);
+    params.set('algorithm', effectiveAlgorithm);
     if (effectiveGrade) params.set('grade', effectiveGrade);
     if (effectiveBook) params.set('book', effectiveBook);
     setSearchParams(params, { replace: true });
@@ -60,7 +62,7 @@ const DevSearchPage = () => {
       book_filter: effectiveBook,
     };
     const sequence = ++searchSequence.current;
-    search(selectedAlgorithm, request).then((response) => {
+    search(effectiveAlgorithm, request).then((response) => {
       if (sequence !== searchSequence.current) return;
       setRawResults(response.results);
       setResponseTime(response.response_time_ms ?? null);
@@ -76,6 +78,10 @@ const DevSearchPage = () => {
 
   const handleAlgorithmChange = (algo: string) => {
     setSelectedAlgorithm(algo);
+    // Re-run so the results on screen always belong to the selected algorithm.
+    if (query.trim()) {
+      doSearch(undefined, undefined, undefined, undefined, algo);
+    }
   };
 
   const handleFilterChange = (grade: string | null, book: string | null) => {

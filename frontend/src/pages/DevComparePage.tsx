@@ -6,7 +6,7 @@ import HadithCard from '../components/HadithCard';
 import HadithModal from '../components/HadithModal';
 import ErrorBanner from '../components/ErrorBanner';
 import LoadingSpinner from '../components/LoadingSpinner';
-import { useApi } from '../api/useApi';
+import { searchHadiths } from '../api/services';
 import { useLanguage } from '../i18n/useLanguage';
 import { sortByGradeAndRelevance, sortByRelevance } from '../utils/sort';
 import { ALGORITHMS } from '../types';
@@ -14,7 +14,7 @@ import type { Lang, SearchResult, SearchRequest } from '../types';
 
 const DevComparePage = () => {
   const { t } = useLanguage();
-  const { search, errors, clearError } = useApi();
+  const [error, setError] = useState<string | null>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
 
   const [query, setQuery] = useState('');
@@ -30,24 +30,52 @@ const DevComparePage = () => {
   const [isLoadingA, setIsLoadingA] = useState(false);
   const [isLoadingB, setIsLoadingB] = useState(false);
   const [hasCompared, setHasCompared] = useState(false);
-  const [selectedResult, setSelectedResult] = useState<SearchResult | null>(null);
+  const [selectedResult, setSelectedResult] = useState<{ result: SearchResult; rank: number } | null>(null);
   const [sortMode, setSortMode] = useState<'grade-relevance' | 'relevance'>('grade-relevance');
 
-  const controllerARef = useRef<AbortController | null>(null);
-  const controllerBRef = useRef<AbortController | null>(null);
+  const controllerRef = useRef<AbortController | null>(null);
+  const runRef = useRef(0);
 
-  const buildRequest = (searchQuery: string, searchLang: Lang, overrideGrade?: string | null, overrideBook?: string | null): SearchRequest => ({ query: searchQuery, lang: searchLang, grade_filter: overrideGrade ?? selectedGrade, book_filter: overrideBook ?? selectedBook });
+  // `undefined` means "use the current filter"; `null` is a real choice ("all").
+  const buildRequest = (searchQuery: string, searchLang: Lang, overrideGrade?: string | null, overrideBook?: string | null): SearchRequest => ({
+    query: searchQuery,
+    lang: searchLang,
+    grade_filter: overrideGrade === undefined ? selectedGrade : overrideGrade,
+    book_filter: overrideBook === undefined ? selectedBook : overrideBook,
+  });
 
-  const runComparison = (searchQuery: string, searchLang: Lang, overrideGrade?: string | null, overrideBook?: string | null) => {
+  const runColumn = (
+    run: number, algorithm: string, req: SearchRequest, signal: AbortSignal,
+    setResults: (r: SearchResult[]) => void, setTime: (ms: number | null) => void, setLoading: (b: boolean) => void,
+  ) => {
+    searchHadiths(algorithm, req, signal).then((res) => {
+      if (runRef.current !== run) return; // a newer comparison has started
+      setResults(res.results);
+      setTime(res.response_time_ms ?? null);
+      setLoading(false);
+    }).catch((err: unknown) => {
+      if (runRef.current !== run) return;
+      setLoading(false);
+      if (!(err instanceof DOMException && err.name === 'AbortError')) {
+        setError(err instanceof Error ? err.message : 'Search failed');
+      }
+    });
+  };
+
+  // Every input is passed explicitly, so a run never reads state from a previous render.
+  const runComparison = (
+    searchQuery: string, searchLang: Lang, overrideGrade?: string | null, overrideBook?: string | null,
+    algoA: string = algorithmA, algoB: string = algorithmB,
+  ) => {
     if (!searchQuery.trim()) return;
-    if (algorithmA === algorithmB) return;
+    if (algoA === algoB) return;
 
-    if (controllerARef.current) controllerARef.current.abort();
-    if (controllerBRef.current) controllerBRef.current.abort();
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    const run = ++runRef.current;
 
-    controllerARef.current = new AbortController();
-    controllerBRef.current = new AbortController();
-
+    setError(null);
     setResultsA([]);
     setResultsB([]);
     setResponseTimeA(null);
@@ -57,22 +85,8 @@ const DevComparePage = () => {
     setIsLoadingB(true);
 
     const req = buildRequest(searchQuery, searchLang, overrideGrade, overrideBook);
-
-    search(algorithmA, req, controllerARef.current.signal).then((res) => {
-      setResultsA(res.results);
-      setResponseTimeA(res.response_time_ms ?? null);
-      setIsLoadingA(false);
-    }).catch(() => {
-      setIsLoadingA(false);
-    });
-
-    search(algorithmB, req, controllerBRef.current.signal).then((res) => {
-      setResultsB(res.results);
-      setResponseTimeB(res.response_time_ms ?? null);
-      setIsLoadingB(false);
-    }).catch(() => {
-      setIsLoadingB(false);
-    });
+    runColumn(run, algoA, req, controller.signal, setResultsA, setResponseTimeA, setIsLoadingA);
+    runColumn(run, algoB, req, controller.signal, setResultsB, setResponseTimeB, setIsLoadingB);
   };
 
   const handleSearch = (newQuery: string, newLang: Lang) => {
@@ -82,10 +96,23 @@ const DevComparePage = () => {
   };
 
   const cancelSearch = () => {
-    controllerARef.current?.abort();
-    controllerBRef.current?.abort();
+    controllerRef.current?.abort();
+    runRef.current++;
     setIsLoadingA(false);
     setIsLoadingB(false);
+  };
+
+  const handleAlgorithmChange = (column: 'A' | 'B', value: string) => {
+    if (column === 'A') setAlgorithmA(value);
+    else setAlgorithmB(value);
+    // Results on screen must belong to the algorithms shown, so a change re-runs the comparison.
+    if (hasCompared) {
+      const nextA = column === 'A' ? value : algorithmA;
+      const nextB = column === 'B' ? value : algorithmB;
+      if (nextA !== nextB && query.trim()) {
+        runComparison(query, lang, undefined, undefined, nextA, nextB);
+      }
+    }
   };
 
   const handleFilterChange = (grade: string | null, book: string | null) => {
@@ -143,7 +170,7 @@ const DevComparePage = () => {
             <label className="font-ui-label text-ui-label text-primary dark:text-dark-primary font-semibold">{t('dev.algorithmA')}</label>
             <select
               value={algorithmA}
-              onChange={(e) => setAlgorithmA(e.target.value)}
+              onChange={(e) => handleAlgorithmChange('A', e.target.value)}
               className="h-12 px-4 rounded-lg border border-outline dark:border-dark-outline bg-surface dark:bg-dark-surface text-on-surface dark:text-dark-on-surface font-ui-label text-ui-label focus:ring-2 focus:ring-primary dark:focus:ring-dark-primary cursor-pointer"
             >
               {ALGORITHMS.map((algo) => (
@@ -155,7 +182,7 @@ const DevComparePage = () => {
             <label className="font-ui-label text-ui-label text-secondary dark:text-dark-secondary font-semibold">{t('dev.algorithmB')}</label>
             <select
               value={algorithmB}
-              onChange={(e) => setAlgorithmB(e.target.value)}
+              onChange={(e) => handleAlgorithmChange('B', e.target.value)}
               className="h-12 px-4 rounded-lg border border-outline dark:border-dark-outline bg-surface dark:bg-dark-surface text-on-surface dark:text-dark-on-surface font-ui-label text-ui-label focus:ring-2 focus:ring-secondary dark:focus:ring-dark-secondary cursor-pointer"
             >
               {ALGORITHMS.map((algo) => (
@@ -165,8 +192,8 @@ const DevComparePage = () => {
           </div>
         </div>
 
-        {errors.search && (
-          <ErrorBanner message={errors.search} onDismiss={() => clearError('search')} />
+        {error && (
+          <ErrorBanner message={error} onDismiss={() => setError(null)} />
         )}
 
         {algorithmA === algorithmB && (
@@ -206,7 +233,7 @@ const DevComparePage = () => {
                   <p className="font-body-main text-body-main text-on-surface-variant dark:text-dark-on-surface-variant text-center py-8">{t('compare.noResults')}</p>
                 ) : (
                   sortedResultsA.map((result, index) => (
-                    <HadithCard key={result.hadith.hadith_id} result={result} rank={index + 1} lang={lang} onClick={() => setSelectedResult(result)} />
+                    <HadithCard key={result.hadith.hadith_id} result={result} rank={index + 1} lang={lang} onClick={() => setSelectedResult({ result, rank: index + 1 })} />
                   ))
                 )}
               </div>
@@ -227,7 +254,7 @@ const DevComparePage = () => {
                   <p className="font-body-main text-body-main text-on-surface-variant dark:text-dark-on-surface-variant text-center py-8">{t('compare.noResults')}</p>
                 ) : (
                   sortedResultsB.map((result, index) => (
-                    <HadithCard key={result.hadith.hadith_id} result={result} rank={index + 1} lang={lang} onClick={() => setSelectedResult(result)} />
+                    <HadithCard key={result.hadith.hadith_id} result={result} rank={index + 1} lang={lang} onClick={() => setSelectedResult({ result, rank: index + 1 })} />
                   ))
                 )}
               </div>
@@ -236,7 +263,7 @@ const DevComparePage = () => {
         </div>
       )}
 
-      <HadithModal result={selectedResult} rank={selectedResult ? resultsA.findIndex(r => r.hadith.hadith_id === selectedResult.hadith.hadith_id) + 1 : undefined} lang={lang} onClose={() => setSelectedResult(null)} />
+      <HadithModal result={selectedResult?.result ?? null} rank={selectedResult?.rank} lang={lang} onClose={() => setSelectedResult(null)} />
     </main>
   );
 };

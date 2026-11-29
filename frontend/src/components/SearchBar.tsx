@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useLanguage } from '../i18n/useLanguage';
 import type { Lang } from '../types';
 
@@ -10,20 +10,33 @@ interface SearchBarProps {
   disabled?: boolean;
 }
 
+// Arabic, Arabic Supplement, Arabic Extended-A and the presentation-form blocks.
+const ARABIC_RANGES: [number, number][] = [
+  [0x0600, 0x06ff], [0x0750, 0x077f], [0x08a0, 0x08ff], [0xfb50, 0xfdff], [0xfe70, 0xfefe],
+];
 const detectArabic = (text: string): boolean => {
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    if (code >= 0x0600 && code <= 0x06FF) return true;
+  for (const char of text) {
+    const code = char.codePointAt(0) ?? 0;
+    if (ARABIC_RANGES.some(([low, high]) => code >= low && code <= high)) return true;
   }
   return false;
 };
 
 const SearchBar = ({ onSearch, placeholder, compact = false, initialQuery = '', disabled = false }: SearchBarProps) => {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const [query, setQuery] = useState(initialQuery);
+  const [syncedInitial, setSyncedInitial] = useState(initialQuery);
   const [autoDetectedLang, setAutoDetectedLang] = useState<Lang>(detectArabic(initialQuery) ? 'ar' : 'en');
   const [manualLang, setManualLang] = useState<Lang | null>(null);
   const effectiveLang: Lang = manualLang ?? autoDetectedLang;
+
+  // Follow the page when it changes the query (e.g. navigating to /search?q=...) while mounted.
+  if (initialQuery !== syncedInitial) {
+    setSyncedInitial(initialQuery);
+    setQuery(initialQuery);
+    setAutoDetectedLang(detectArabic(initialQuery) ? 'ar' : 'en');
+    setManualLang(null);
+  }
 
   const handleChange = (value: string) => {
     setQuery(value);
@@ -37,23 +50,22 @@ const SearchBar = ({ onSearch, placeholder, compact = false, initialQuery = '', 
   };
 
   const handleLangToggle = () => {
-    setManualLang((prev) => (prev === null ? (language === 'ar' ? 'en' : 'ar') : prev === 'en' ? 'ar' : 'en'));
+    // Switch away from the language currently in effect (detected or chosen).
+    setManualLang(effectiveLang === 'en' ? 'ar' : 'en');
   };
 
-  const handleSubmit = () => {
-    if (query.trim()) {
-      onSearch(query.trim(), effectiveLang);
-    }
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      handleSubmit();
+  // A real form submit fires after the input's value is committed, so Enter during IME
+  // composition or after picking a browser suggestion searches the text actually shown.
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const value = (new FormData(event.currentTarget).get('q') as string | null)?.trim() ?? '';
+    if (value) {
+      onSearch(value, manualLang ?? (detectArabic(value) ? 'ar' : 'en'));
     }
   };
 
   return (
-    <div className="w-full">
+    <form role="search" className="w-full" onSubmit={handleSubmit}>
       <div className="flex items-center gap-2 mb-2">
         <button
           type="button"
@@ -85,25 +97,28 @@ const SearchBar = ({ onSearch, placeholder, compact = false, initialQuery = '', 
           <input
             className={`w-full ${compact ? 'h-12 ps-14' : 'h-16 ps-16'} rounded-full border-2 border-outline-variant dark:border-dark-outline-variant bg-surface-container-lowest dark:bg-dark-surface-container-lowest text-on-surface dark:text-dark-on-surface font-ui-label text-ui-label focus:border-secondary dark:focus:border-dark-secondary focus:ring-4 focus:ring-secondary-container/30 dark:focus:ring-dark-secondary-container/30 transition-all shadow-sm placeholder:text-outline dark:placeholder:text-dark-outline`}
             placeholder={placeholder || t('search.placeholder')}
-            type="text"
+            aria-label={placeholder || t('search.placeholder')}
+            type="search"
+            name="q"
+            enterKeyHint="search"
+            autoComplete="off"
             value={query}
             onChange={(e) => handleChange(e.target.value)}
-            onKeyDown={handleKeyDown}
             dir={effectiveLang === 'ar' ? 'rtl' : 'ltr'}
             style={{ textAlign: effectiveLang === 'ar' ? 'right' : 'left' }}
           />
         </div>
         <button
-          type="button"
-          onClick={handleSubmit}
-          disabled={disabled || !query.trim()}
+          type="submit"
+          aria-label={t('search.button')}
+          disabled={disabled}
           className={`shrink-0 ${compact ? 'h-12 px-4' : 'h-16 px-6'} bg-primary dark:bg-dark-primary text-on-primary dark:text-dark-on-primary rounded-full font-ui-label text-ui-label hover:bg-primary-container dark:hover:bg-dark-primary-container transition-all duration-200 flex items-center gap-2 hover:shadow-md active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed`}
         >
           <span className="material-symbols-outlined text-[18px]">search</span>
           {!compact && t('search.button')}
         </button>
       </div>
-    </div>
+    </form>
   );
 };
 

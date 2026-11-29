@@ -52,7 +52,7 @@ export const getBenchmarkQrels = async (signal?: AbortSignal) => {
   return response.json();
 };
 
-export const getHadithById = async (id: number, signal?: AbortSignal) => {
+export const getHadithById = async (id: number | 'random', signal?: AbortSignal) => {
   const response = await fetch(`${API_BASE_URL}/hadith/${id}`, { signal });
 
   if (!response.ok) {

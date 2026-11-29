@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { API_BASE_URL } from '../api/config';
+import { useAuth } from '../api/AuthContext';
 import LoadingSpinner from '../components/LoadingSpinner';
 
 interface KvPair {
@@ -45,19 +46,23 @@ const KvVerificationPage = () => {
   const [offset, setOffset] = useState(0);
   const [total, setTotal] = useState(0);
   const [verifyingId, setVerifyingId] = useState<number | null>(null);
+  const { authFetch } = useAuth();
+  const requestSequence = useRef(0);
 
   const fetchStats = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/kv-pairs/stats`);
+      const res = await authFetch(`${API_BASE_URL}/kv-pairs/stats`);
       if (!res.ok) throw new Error('Failed to fetch stats');
       const data = await res.json();
       setStats(data);
     } catch {
       // silent
     }
-  }, []);
+  }, [authFetch]);
 
   const fetchPairs = useCallback(async () => {
+    // Only the latest request may update the list, so fast filter clicks cannot show stale pairs.
+    const sequence = ++requestSequence.current;
     setLoading(true);
     setError(null);
     try {
@@ -66,17 +71,18 @@ const KvVerificationPage = () => {
         offset: String(offset),
       });
       if (statusFilter !== 'all') params.set('status', statusFilter);
-      const res = await fetch(`${API_BASE_URL}/kv-pairs?${params}`);
-      if (!res.ok) throw new Error('Failed to fetch KV pairs');
+      const res = await authFetch(`${API_BASE_URL}/kv-pairs?${params}`);
+      if (!res.ok) throw new Error(res.status === 401 ? 'Please sign in to review KV pairs' : 'Failed to fetch KV pairs');
       const data: KvResponse = await res.json();
+      if (sequence !== requestSequence.current) return;
       setPairs(data.pairs);
       setTotal(data.total);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error');
+      if (sequence === requestSequence.current) setError(err instanceof Error ? err.message : 'Unknown error');
     } finally {
-      setLoading(false);
+      if (sequence === requestSequence.current) setLoading(false);
     }
-  }, [statusFilter, offset]);
+  }, [statusFilter, offset, authFetch]);
 
   useEffect(() => {
     fetchStats();
@@ -89,16 +95,15 @@ const KvVerificationPage = () => {
   const handleVerify = async (pairId: number, status: 'verified' | 'rejected') => {
     setVerifyingId(pairId);
     try {
-      const res = await fetch(`${API_BASE_URL}/kv-pairs/${pairId}/verify`, {
+      const res = await authFetch(`${API_BASE_URL}/kv-pairs/${pairId}/verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status }),
       });
-      if (!res.ok) throw new Error('Failed to verify');
-      setPairs((prev) => prev.filter((p) => p.id !== pairId));
-      setTotal((prev) => Math.max(0, prev - 1));
+      if (!res.ok) throw new Error(res.status === 403 ? 'Only admins can verify KV pairs' : 'Failed to verify');
+      const wasLastOnPage = pairs.length <= 1;
       fetchStats();
-      if (pairs.length <= 1 && offset > 0) {
+      if (wasLastOnPage && offset > 0) {
         setOffset(Math.max(0, offset - PAGE_SIZE));
       } else {
         fetchPairs();

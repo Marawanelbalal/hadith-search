@@ -26,7 +26,7 @@ from research.ingest import KINDS, ingest
 
 def _password(args) -> str:
     if args.password_stdin:
-        return sys.stdin.readline().rstrip('\n')
+        return sys.stdin.readline().rstrip('\r\n')  # \r too: files written on Windows end lines with CRLF
     first = getpass.getpass('Password: ')
     if first != getpass.getpass('Repeat password: '):
         raise SystemExit('Passwords do not match')

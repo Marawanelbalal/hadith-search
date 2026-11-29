@@ -104,6 +104,16 @@ def test_migrations_are_idempotent(client):
     assert migrate() == []
 
 
+def test_password_stdin_drops_windows_line_ending(monkeypatch):
+    """A password piped from a file saved on Windows must not keep its trailing carriage return."""
+    import io
+    import types
+
+    import manage
+    monkeypatch.setattr('sys.stdin', io.StringIO('correct-horse-battery\r\n'))
+    assert manage._password(types.SimpleNamespace(password_stdin=True)) == 'correct-horse-battery'
+
+
 def test_rate_limiter_forgets_expired_keys(monkeypatch):
     """Many one-off usernames must not grow the limiter's memory forever."""
     from core import security

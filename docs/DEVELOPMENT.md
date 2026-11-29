@@ -18,7 +18,14 @@ set APP_MODE=annotation                                 # or search / research (
   research data) lives in `backend/data/app.db`, created by migrations in `backend/core/migrations/`.
   Add a schema change as a new numbered file; never edit one that has been applied.
 - Tests: `cd backend && ..\venv\Scripts\python -m pytest`. They build throwaway databases and
-  never touch `backend/data`.
+  never touch `backend/data`, and they pass with only `requirements-base.txt` installed (as in CI).
+- Lint: `ruff check` from the repository root (config in `pyproject.toml`).
+
+## Hooks and CI
+
+`pip install pre-commit && pre-commit install` runs ruff, eslint, hadolint and gitleaks before each
+commit (`.pre-commit-config.yaml`). CI (`.github/workflows/ci.yml`) runs the same checks plus the test
+suites and a slim image build; see `docs/DEPLOYMENT.md` §7.
 
 ## Frontend
 

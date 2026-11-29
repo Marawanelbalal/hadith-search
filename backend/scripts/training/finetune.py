@@ -15,8 +15,6 @@ import json
 import sqlite3
 import random
 import argparse
-import math
-from datetime import datetime
 
 import numpy as np
 import torch

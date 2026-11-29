@@ -79,7 +79,7 @@ def paired_comparison(a: Sequence[float], b: Sequence[float], resamples: int = 2
     """Per-query differences a - b: mean, bootstrap CI, share of resamples above 0, wins and losses."""
     if len(a) != len(b):
         raise ValueError('paired values need the same queries')
-    diffs = [x - y for x, y in zip(a, b)]
+    diffs = [x - y for x, y in zip(a, b, strict=True)]
     if not diffs:
         return {'n': 0, 'mean_difference': None, 'ci': None, 'p_greater': None, 'wins': 0, 'losses': 0, 'ties': 0}
     rng = random.Random(seed)

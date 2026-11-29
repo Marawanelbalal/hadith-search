@@ -35,7 +35,7 @@ def reencode_embeddings(adapter_path, batch_size=32):
     from transformers import AutoTokenizer, AutoModel
     from peft import PeftModel
 
-    print(f"=== Re-encoding Embeddings ===")
+    print("=== Re-encoding Embeddings ===")
     print(f"Adapter: {adapter_path}")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -325,7 +325,7 @@ def run_evaluation(mode, k=20):
     print(f"LaTeX table        -> {latex_path}")
     print(f"LaTeX archived     -> {latex_stamped}")
 
-    print(f"\nBest systems per metric (graded queries only):")
+    print("\nBest systems per metric (graded queries only):")
     for metric, best_sys in stats_output["summary"]["best_systems"].items():
         mean_val = filtered_results[best_sys]["MEAN"]["Metrics"].get(metric, 0.0)
         print(f"  {metric:12s}: {best_sys} ({float(mean_val):.4f})")

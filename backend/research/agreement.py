@@ -19,7 +19,7 @@ def _agreement_weight(a: int, b: int) -> float:
 def confusion(pairs: Iterable[tuple[int, int]], weights: Iterable[float] | None = None) -> list[list[float]]:
     """Rows: first rater (e.g. LLM), columns: second rater (e.g. human)."""
     matrix = [[0.0] * len(GRADES) for _ in GRADES]
-    for (a, b), w in zip(pairs, weights if weights is not None else _ones()):
+    for (a, b), w in zip(pairs, weights if weights is not None else _ones(), strict=False):  # _ones() is endless
         matrix[a][b] += w
     return matrix
 

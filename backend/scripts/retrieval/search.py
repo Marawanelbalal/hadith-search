@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import time
 from math import log
-from scripts.retrieval.loading import get_english_inverted_index, get_arabic_inverted_index, get_document_lengths, get_hadith_ids, get_hadiths_df
+from scripts.retrieval.loading import get_english_inverted_index, get_arabic_inverted_index, get_document_lengths
 import requests
 from collections import Counter
 InvertedIndex = dict[str, list[tuple[int, int]]]

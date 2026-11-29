@@ -1,0 +1,25 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["backend"]
+# The research benchmark scripts are private and evolve outside this toolchain.
+extend-exclude = ["notebooks", "venv", "frontend", "backend/scripts/benchmark"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B", "S"]
+ignore = [
+    "S101",  # assert is fine in tests and offline checks
+    "S608",  # SQL is built only from fixed column/table names
+]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.File", "fastapi.Form", "fastapi.Body",
+                          "fastapi.Header"]
+
+[tool.ruff.lint.per-file-ignores]
+# Offline scripts bootstrap sys.path before importing project modules.
+"backend/scripts/**" = ["E402", "S", "B"]
+"backend/tests/**" = ["S", "B905"]
+# Seeded, reproducible sampling (assignment order, bootstrap) is the point; nothing here is a secret.
+"backend/research/{assignment,metrics}.py" = ["S311"]
+"backend/manage.py" = ["E402"]

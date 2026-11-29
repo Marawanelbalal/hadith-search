@@ -4,7 +4,6 @@ import json
 import time
 import sqlite3
 import requests
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -152,7 +151,7 @@ def generate_pairs_for_topic(topic, total_needed, batch_size=BATCH_SIZE):
         messages = build_messages(topic, n)
         content = call_llm(messages)
         if content is None:
-            print(f"    Failed to get response")
+            print("    Failed to get response")
             continue
 
         pairs = parse_pairs(content)

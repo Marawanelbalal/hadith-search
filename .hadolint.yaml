@@ -1,0 +1,3 @@
+ignored:
+  - DL3008  # apt packages float with the pinned base image; only used in the optional search build
+  - DL3013  # pip installs come from pinned requirements files; torch follows requirements.txt via the CPU index

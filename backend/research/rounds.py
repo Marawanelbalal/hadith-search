@@ -97,7 +97,7 @@ def agreement_report(conn: sqlite3.Connection, round_row: sqlite3.Row) -> dict:
         pairs = [(llm[(r['query_id'], r['hadith_id'])], r['grade']) for r in matched]
         weights = [r['weight'] for r in matched]
         strata: dict[str, list] = defaultdict(list)
-        for r, pair in zip(matched, pairs):
+        for r, pair in zip(matched, pairs, strict=True):
             strata[_stratum_label(r['stratum_json'])].append(pair)
         report['llm_vs_human'] = {
             'labels_without_llm_grade': len(graded) - len(matched),
@@ -113,7 +113,7 @@ def agreement_report(conn: sqlite3.Connection, round_row: sqlite3.Row) -> dict:
 
 def _per_annotator(rows, pairs) -> dict:
     grouped: dict[str, list] = defaultdict(list)
-    for row, pair in zip(rows, pairs):
+    for row, pair in zip(rows, pairs, strict=True):
         grouped[row['pseudonym']].append(pair)
     return {name: {'n': len(p), 'weighted_kappa': agreement.weighted_kappa(agreement.confusion(p)),
                    'raw_agreement': agreement.raw_agreement(agreement.confusion(p))}

@@ -31,13 +31,37 @@ Arabic and English each have a sparse index. The dense query path selects `intfl
 
 The corpus audit also flagged **410 Arabic punctuation-only matn fields** and **17 English cross-reference fields** that became empty during preprocessing. These were candidates for a second filter; the audit does not establish a final post-filter corpus size.
 
-**Lemmatization.** The sparse retrieval comparison uses the same full-narration snapshot for two BM25 indexes, with and without lemmatization. English uses WordNet and Arabic uses the CAMeL Tools disambiguator in the lemmatized variant. The preprocessing reports token counts, vocabulary size, and documents left with no tokens. Those statistics describe how the representation changes; deciding whether lemmatization improves search requires relevance judgments on the ranked results. The [build commands below](#build-a-separate-full-narration-snapshot) reproduce both index variants.
+**Lemmatization.** On the 34,084-record full-narration snapshot, the exported preprocessing reports show that Arabic full-text vocabulary fell from **60,952 to 15,522** distinct tokens (74.5%), while the token count stayed at 2,261,870. English vocabulary fell from **43,081 to 39,005** (9.5%). A six-query development check inspected the top three BM25 results without blinding and found mixed changes. Vocabulary compression alone does not establish a retrieval gain. The [build commands below](#build-a-separate-full-narration-snapshot) reproduce the two index variants.
 
 **Retrieval and judge validation.** The [ranking comparison](backend/research/benchmark.py) evaluates runs on shared queries and shows where one ranker gains or loses against another. To assess the LLM judge, the [agreement code](backend/research/agreement.py) reports exact and binary agreement, a grade confusion matrix, and quadratic-weighted Cohen’s kappa. Overlapping human assignments also support ordinal Krippendorff’s alpha. The benchmark separately uses Kendall’s tau to measure how much the *ordering of retrieval systems* changes when human grades replace LLM grades on the validation sample. Item-level agreement and system-order agreement answer different questions.
 
 **E5 domain adaptation.** The [fine-tuning design](docs/FINE_TUNING.md) compares unchanged multilingual E5 with three LoRA setups: train on relevant query–matn pairs, train on verified concept–matn pairs to test domain vocabulary, or combine both. Training uses multiple-negatives ranking loss, with other passages in the batch serving as negatives. The public design notes describe the comparison to run; they do not report an adapter winning over the base model.
 
-The public [evaluation notes](docs/EVALUATION.md) describe the earlier benchmark design and contain result-table templates. Measured benchmark scores, queries, rubrics, and judge prompts remain in the private research files.
+### Arabic benchmark results
+
+This offline experiment is separate from the website's default and Advanced Search pipelines. It compares nine retrievers on **50 Arabic information needs** and **34,084 full narrations**. BM25 uses lemmatized full text. Dense models encode the same 34,491 overlapping chunks, which fit within 512 tokens for all participating tokenizers. A narration's score is its highest chunk cosine similarity.
+
+**Judge and pool selection.** GPT‑6.1 Sol and GPT‑6 Luna agreed on **90.7%** of 1,000 shared query–hadith pairs (κ = **0.743**). An unblinded review informed the choice of Sol; this is inter-model agreement. In a separate four-query depth probe, extending the pool from 50 to 100 per system added **44, 26, 1, and 5** relevant narrations on Q16, Q38, Q25, and Q43, respectively. The probe motivated the deeper pool; the four queries were chosen to include both high- and low-yield cases.
+
+**Depth 50: all 50 queries fully judged.** The pooled union contains **14,099 pairs**, graded by GPT‑6.1 Sol. Results are means across the 50 queries:
+
+| System | nDCG@10 | MRR@10 | Precision@10 | Pooled recall@50 |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen3 8B | 0.7061 | 0.8992 | 0.7580 | 0.4863 |
+| Badr | 0.5006 | 0.7258 | 0.5680 | 0.3235 |
+| Muffakir | 0.4966 | 0.8361 | 0.5740 | 0.3217 |
+| GATE-AraBERT | 0.4534 | 0.7617 | 0.5140 | 0.2982 |
+| BGE-M3 | 0.3439 | 0.6029 | 0.4240 | 0.2133 |
+| E5 | 0.3245 | 0.5593 | 0.4040 | 0.2289 |
+| BM25 | 0.3151 | 0.5887 | 0.3800 | 0.2072 |
+| Qwen3 0.6B | 0.3082 | 0.5643 | 0.3600 | 0.2002 |
+| QulBERT | 0.2765 | 0.5557 | 0.3520 | 0.2098 |
+
+Qwen3 8B led nDCG@10 by **0.2055** over Badr (paired bootstrap 95% CI **0.1376–0.2786**; 36 wins, 8 ties, 6 losses). Binary metrics count grades 1 and 2 as relevant. Recall is measured against judged relevant documents in the pool, so it does not estimate recall over the entire corpus.
+
+**Depth 100: partial snapshot.** **20,384 of 27,509 pairs** have grades, and **23 of 50 queries** have complete pools. On those 23 queries, nDCG@10 was **0.6276** for Qwen3 8B, **0.4664** for Badr, and **0.2877** for BM25. This scores a different query subset against a deeper pool; it cannot measure the effect of depth by comparison with the 50-query averages above. Both tables use model-generated relevance grades and should be read as results for this benchmark snapshot.
+
+The [public benchmark files](docs/research/arabic-benchmark/) contain the query text, ranked IDs, grades, aggregate and per-query scores, and supporting experiment outputs.
 
 ## Run locally
 

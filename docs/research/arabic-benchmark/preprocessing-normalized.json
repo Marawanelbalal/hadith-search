@@ -1,0 +1,43 @@
+{
+  "columns": {
+    "Preprocessed_Arabic_Normalized": {
+      "documents": 34084,
+      "tokens": 2261870,
+      "vocabulary": 60952,
+      "empty_documents": 0
+    },
+    "Preprocessed_Arabic_Isnad_Normalized": {
+      "documents": 34084,
+      "tokens": 752742,
+      "vocabulary": 5680,
+      "empty_documents": 13
+    },
+    "Preprocessed_Arabic_Matn_Normalized": {
+      "documents": 34084,
+      "tokens": 1451032,
+      "vocabulary": 59476,
+      "empty_documents": 832
+    },
+    "Preprocessed_English_Normalized": {
+      "documents": 34084,
+      "tokens": 1150665,
+      "vocabulary": 43081,
+      "empty_documents": 239
+    },
+    "Preprocessed_English_Isnad_Normalized": {
+      "documents": 34084,
+      "tokens": 145855,
+      "vocabulary": 6663,
+      "empty_documents": 492
+    },
+    "Preprocessed_English_Matn_Normalized": {
+      "documents": 34084,
+      "tokens": 1004805,
+      "vocabulary": 41592,
+      "empty_documents": 260
+    }
+  },
+  "lemmatization": false,
+  "lemmatizers": {},
+  "elapsed_seconds": 1945.4889052000362
+}

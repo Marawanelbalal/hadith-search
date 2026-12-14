@@ -1,0 +1,130 @@
+{
+  "badr": {
+    "spec": {
+      "name": "badr",
+      "model": "somayaeltanbouly/Badr_embedding_v0",
+      "revision": "0f47c94712aa192d839b3a87e3baf999f3334294",
+      "prefix": "",
+      "query_recipe": "{normalized_query}",
+      "limit": 512
+    },
+    "shape": [
+      34491,
+      768
+    ],
+    "corpus_sha256": "426d0782f8439ba77494131be1bee8d5ff900dae913e3fafbc5e9ef7275828f1",
+    "chunk_sha256": "8ef8144453acd97469ee34033ca046c755ac0cdf20acdce98abf26ed8352197d"
+  },
+  "bge_m3": {
+    "spec": {
+      "name": "bge_m3",
+      "model": "BAAI/bge-m3",
+      "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+      "prefix": "",
+      "query_recipe": "{normalized_query}",
+      "limit": 8192
+    },
+    "shape": [
+      34491,
+      1024
+    ],
+    "corpus_sha256": "426d0782f8439ba77494131be1bee8d5ff900dae913e3fafbc5e9ef7275828f1",
+    "chunk_sha256": "8ef8144453acd97469ee34033ca046c755ac0cdf20acdce98abf26ed8352197d"
+  },
+  "e5": {
+    "spec": {
+      "name": "e5",
+      "model": "intfloat/multilingual-e5-large",
+      "revision": "3d7cfbdacd47fdda877c5cd8a79fbcc4f2a574f3",
+      "prefix": "passage: ",
+      "query_recipe": "query: {normalized_query}",
+      "limit": 512
+    },
+    "shape": [
+      34491,
+      1024
+    ],
+    "corpus_sha256": "426d0782f8439ba77494131be1bee8d5ff900dae913e3fafbc5e9ef7275828f1",
+    "chunk_sha256": "8ef8144453acd97469ee34033ca046c755ac0cdf20acdce98abf26ed8352197d"
+  },
+  "gate_arabert": {
+    "spec": {
+      "name": "gate_arabert",
+      "model": "Omartificial-Intelligence-Space/GATE-AraBert-v1",
+      "revision": "c412cd4d9a7f8cb1c16b519a8c47ac9e89a83083",
+      "prefix": "",
+      "query_recipe": "{normalized_query}",
+      "limit": 512
+    },
+    "shape": [
+      34491,
+      768
+    ],
+    "corpus_sha256": "426d0782f8439ba77494131be1bee8d5ff900dae913e3fafbc5e9ef7275828f1",
+    "chunk_sha256": "8ef8144453acd97469ee34033ca046c755ac0cdf20acdce98abf26ed8352197d"
+  },
+  "muffakir": {
+    "spec": {
+      "name": "muffakir",
+      "model": "mohamed2811/Muffakir_Embedding",
+      "revision": "354d8d898e0f366bcaca9e60f9da1f4c3d321b61",
+      "prefix": "",
+      "query_recipe": "{normalized_query}",
+      "limit": 512
+    },
+    "shape": [
+      34491,
+      768
+    ],
+    "corpus_sha256": "426d0782f8439ba77494131be1bee8d5ff900dae913e3fafbc5e9ef7275828f1",
+    "chunk_sha256": "8ef8144453acd97469ee34033ca046c755ac0cdf20acdce98abf26ed8352197d"
+  },
+  "qulbert": {
+    "spec": {
+      "name": "qulbert",
+      "model": "FDSRashid/QulBERT",
+      "revision": "785c6735dcdbcb0507258991b3d614d49bda6da7",
+      "prefix": "",
+      "query_recipe": "{normalized_query}",
+      "limit": 512
+    },
+    "shape": [
+      34491,
+      768
+    ],
+    "corpus_sha256": "426d0782f8439ba77494131be1bee8d5ff900dae913e3fafbc5e9ef7275828f1",
+    "chunk_sha256": "8ef8144453acd97469ee34033ca046c755ac0cdf20acdce98abf26ed8352197d"
+  },
+  "qwen3": {
+    "spec": {
+      "name": "qwen3",
+      "model": "Qwen/Qwen3-Embedding-0.6B",
+      "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+      "prefix": "",
+      "query_recipe": "Instruct: Given a search query, retrieve relevant hadith narrations\nQuery:{normalized_query}",
+      "limit": 8192
+    },
+    "shape": [
+      34491,
+      1024
+    ],
+    "corpus_sha256": "426d0782f8439ba77494131be1bee8d5ff900dae913e3fafbc5e9ef7275828f1",
+    "chunk_sha256": "8ef8144453acd97469ee34033ca046c755ac0cdf20acdce98abf26ed8352197d"
+  },
+  "qwen3_8b": {
+    "spec": {
+      "name": "qwen3_8b",
+      "model": "Qwen/Qwen3-Embedding-8B",
+      "revision": "1d8ad4ca9b3dd8059ad90a75d4983776a23d44af",
+      "prefix": "",
+      "query_recipe": "Instruct: Given a search query, retrieve relevant hadith narrations\nQuery:{normalized_query}",
+      "limit": 8192
+    },
+    "shape": [
+      34491,
+      4096
+    ],
+    "corpus_sha256": "426d0782f8439ba77494131be1bee8d5ff900dae913e3fafbc5e9ef7275828f1",
+    "chunk_sha256": "8ef8144453acd97469ee34033ca046c755ac0cdf20acdce98abf26ed8352197d"
+  }
+}

@@ -49,7 +49,9 @@ npm.cmd run check      # lint + tests + typecheck + production build
 - Every new user-facing string goes into both `src/i18n/translations/en.ts` and `ar.ts`.
 - Tests use Vitest and Testing Library (`*.test.ts(x)` next to the code).
 
-## Data and privacy
+## Research files
 
-The repository is public. Research data, queries, rubrics, prompts and results stay out of it:
-`backend/data/` and the private research folders are git-ignored, and tests use synthetic data only.
+`backend/data/` holds local working files and is git-ignored. Selected public exports, including
+benchmark queries and scores, live in [`docs/research/`](research/arabic-benchmark/). Keep the full
+corpus, embeddings, databases, raw request logs, and annotator identities and notes out of Git.
+Tests use synthetic data only.

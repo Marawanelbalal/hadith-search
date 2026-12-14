@@ -7,6 +7,7 @@
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Local setup, tests, migrations, frontend conventions | Developers |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Environment variables, Dokploy deployment, data volume | Whoever deploys or operates the app |
 | [INGESTION.md](INGESTION.md) | Loading research files (queries, pools, judgments, runs, samples) into the app | Admins and researchers |
+| [Arabic benchmark exports](research/arabic-benchmark/) | Query set, ranked IDs, grades, and measured results | Researchers |
 | [CORPUS_DECISIONS.md](CORPUS_DECISIONS.md) | Every data filtering decision, paper-ready rationale | Paper methodology section |
 | [FINE_TUNING.md](FINE_TUNING.md) | LoRA fine-tuning strategy, three modes, hyperparameters | Paper experiments section |
 | [EVALUATION.md](EVALUATION.md) | Evaluation queries, metrics, statistical tests, expected tables | Paper experiments section |

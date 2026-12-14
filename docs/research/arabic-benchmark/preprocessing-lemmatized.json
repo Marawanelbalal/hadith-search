@@ -1,0 +1,46 @@
+{
+  "columns": {
+    "Preprocessed_Arabic": {
+      "documents": 34084,
+      "tokens": 2261870,
+      "vocabulary": 15522,
+      "empty_documents": 0
+    },
+    "Preprocessed_Arabic_Isnad": {
+      "documents": 34084,
+      "tokens": 752742,
+      "vocabulary": 3474,
+      "empty_documents": 13
+    },
+    "Preprocessed_Arabic_Matn": {
+      "documents": 34084,
+      "tokens": 1451032,
+      "vocabulary": 14774,
+      "empty_documents": 832
+    },
+    "Preprocessed_English": {
+      "documents": 34084,
+      "tokens": 1063488,
+      "vocabulary": 39005,
+      "empty_documents": 239
+    },
+    "Preprocessed_English_Isnad": {
+      "documents": 34084,
+      "tokens": 113024,
+      "vocabulary": 5974,
+      "empty_documents": 597
+    },
+    "Preprocessed_English_Matn": {
+      "documents": 34084,
+      "tokens": 950356,
+      "vocabulary": 37541,
+      "empty_documents": 258
+    }
+  },
+  "lemmatization": true,
+  "lemmatizers": {
+    "Arabic": "calima-msa-r13",
+    "English": "WordNet"
+  },
+  "elapsed_seconds": 5220.364362900029
+}

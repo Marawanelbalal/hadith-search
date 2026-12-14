@@ -1,0 +1,405 @@
+{
+  "status": "draft; independent answerability and prior-exposure review pending; not frozen",
+  "queries": [
+    {
+      "id": "Q01",
+      "subset": "primary",
+      "domain_form": "Worship/Q",
+      "query": "شكيت أن وضوئي انتقض، هل أتوضأ من جديد؟",
+      "intent": "Acting on doubt about loss of purification; unrelated ablution procedure is not direct.",
+      "source": "B4, M2"
+    },
+    {
+      "id": "Q02",
+      "subset": "primary",
+      "domain_form": "Worship/S",
+      "query": "أنا مريض ولا أقدر أصلي واقفًا",
+      "intent": "Prayer posture for inability to stand.",
+      "source": "B18, M6"
+    },
+    {
+      "id": "Q03",
+      "subset": "primary",
+      "domain_form": "Worship/K",
+      "query": "الصلاة اللي فاتتني بسبب النوم أو النسيان",
+      "intent": "Missed prayer through sleep/forgetfulness, not deliberate abandonment.",
+      "source": "B9, M5"
+    },
+    {
+      "id": "Q04",
+      "subset": "primary",
+      "domain_form": "Worship/Q",
+      "query": "هل على الإمام أن يخفف الصلاة إذا خلفه كبار سن أو مرضى؟",
+      "intent": "Shortening/lightening congregational prayer for attendees.",
+      "source": "B10, M4"
+    },
+    {
+      "id": "Q05",
+      "subset": "primary",
+      "domain_form": "Worship/S",
+      "query": "هل أجري عشان ألحق صلاة الجماعة؟",
+      "intent": "Composure when approaching an ongoing prayer.",
+      "source": "B10, M5"
+    },
+    {
+      "id": "Q06",
+      "subset": "primary",
+      "domain_form": "Worship/K",
+      "query": "الطهارة بالتراب إذا ما فيه ماء",
+      "intent": "Tayammum when water unavailable.",
+      "source": "B7, M3"
+    },
+    {
+      "id": "Q07",
+      "subset": "primary",
+      "domain_form": "Worship/Q",
+      "query": "أكلت وأنا ناسي أني صائم، هل أكمل صيامي؟",
+      "intent": "Forgetful eating/drinking during fasting.",
+      "source": "B30, M13"
+    },
+    {
+      "id": "Q08",
+      "subset": "primary",
+      "domain_form": "Worship/K",
+      "query": "أفضل وقت للسحور والإفطار",
+      "intent": "Delaying pre-dawn meal/hastening breaking fast.",
+      "source": "B30, M13"
+    },
+    {
+      "id": "Q09",
+      "subset": "primary",
+      "domain_form": "Worship/S",
+      "query": "أبي كبير في السن وما يقدر يحج، وأريد أحج عنه",
+      "intent": "Pilgrimage on behalf of an incapacitated living elder.",
+      "source": "B25, M15"
+    },
+    {
+      "id": "Q10",
+      "subset": "primary",
+      "domain_form": "Transactions/Q",
+      "query": "هل لازم أقول للمشتري عن العيب في السلعة؟",
+      "intent": "Disclosure/honesty about sale defects.",
+      "source": "B34, M21"
+    },
+    {
+      "id": "Q11",
+      "subset": "primary",
+      "domain_form": "Transactions/S",
+      "query": "شخص يرفع السعر في المزاد وهو ما يريد يشتري",
+      "intent": "Sham bidding (najsh), not ordinary competitive bidding.",
+      "source": "B34, M21"
+    },
+    {
+      "id": "Q12",
+      "subset": "primary",
+      "domain_form": "Transactions/K",
+      "query": "فضل إمهال شخص ما يقدر يسدد دينه أو مسامحته فيه",
+      "intent": "Relief for insolvent debtors.",
+      "source": "B43, M22"
+    },
+    {
+      "id": "Q13",
+      "subset": "primary",
+      "domain_form": "Transactions/Q",
+      "query": "هل يجوز أؤخر سداد الدين وأنا أقدر أسدده؟",
+      "intent": "Deliberate payment delay by a solvent debtor.",
+      "source": "B38/43, M22"
+    },
+    {
+      "id": "Q14",
+      "subset": "primary",
+      "domain_form": "Transactions/S",
+      "query": "لقيت فلوس في الطريق وما أعرف صاحبها",
+      "intent": "Treatment/announcement of lost property, not theft generally.",
+      "source": "B45, M31"
+    },
+    {
+      "id": "Q15",
+      "subset": "primary",
+      "domain_form": "Transactions/K",
+      "query": "استرجاع الهدية بعد ما أعطيتها",
+      "intent": "Taking back a completed gift.",
+      "source": "B51, M24"
+    },
+    {
+      "id": "Q16",
+      "subset": "primary",
+      "domain_form": "Transactions/Q",
+      "query": "متى يجوز بيع الثمر وهو على الشجر؟",
+      "intent": "Sale before fruit ripeness/safety becomes apparent.",
+      "source": "B34, M21"
+    },
+    {
+      "id": "Q17",
+      "subset": "primary",
+      "domain_form": "Family/Q",
+      "query": "هل يجوز تزويج البنت بدون موافقتها؟",
+      "intent": "Woman's consent to marriage.",
+      "source": "B67, M16"
+    },
+    {
+      "id": "Q18",
+      "subset": "primary",
+      "domain_form": "Family/S",
+      "query": "أب يعطي واحد من أولاده هدية وما يعطي الباقين",
+      "intent": "Fairness in gifts to children.",
+      "source": "B51, M24"
+    },
+    {
+      "id": "Q19",
+      "subset": "primary",
+      "domain_form": "Family/K",
+      "query": "أجر الصرف على الزوجة والأولاد",
+      "intent": "Reward/intention for family expenditure.",
+      "source": "B69, M12"
+    },
+    {
+      "id": "Q20",
+      "subset": "primary",
+      "domain_form": "Family/Q",
+      "query": "هل أستمر في صلة أقاربي وهم يقاطعوني؟",
+      "intent": "Maintaining ties despite relatives' rejection.",
+      "source": "B78, M45"
+    },
+    {
+      "id": "Q21",
+      "subset": "primary",
+      "domain_form": "Family/S",
+      "query": "أريد أعرف فضل تربية البنات والإحسان لهن",
+      "intent": "Merit of caring for daughters.",
+      "source": "B78, M45"
+    },
+    {
+      "id": "Q22",
+      "subset": "primary",
+      "domain_form": "Family/K",
+      "query": "إيذاء الجيران",
+      "intent": "Neighbour-directed harm and duty, not generic kindness alone.",
+      "source": "B78, M1/45"
+    },
+    {
+      "id": "Q23",
+      "subset": "primary",
+      "domain_form": "Family/Q",
+      "query": "ما أجر مساعدة الأرامل والمحتاجين؟",
+      "intent": "Supporting widows/needy people.",
+      "source": "B69/78, M55"
+    },
+    {
+      "id": "Q24",
+      "subset": "primary",
+      "domain_form": "Ethics/Q",
+      "query": "ما الفرق بين الغيبة والبهتان؟",
+      "intent": "Definition of backbiting versus false accusation.",
+      "source": "M45, R17"
+    },
+    {
+      "id": "Q25",
+      "subset": "primary",
+      "domain_form": "Ethics/S",
+      "query": "اثنان يتكلمون بالسر والثالث جالس معهم",
+      "intent": "Exclusionary private conversation with a third present.",
+      "source": "B79, M39"
+    },
+    {
+      "id": "Q26",
+      "subset": "primary",
+      "domain_form": "Ethics/K",
+      "query": "ستر أخطاء الناس وعدم فضحهم",
+      "intent": "Concealing another person's fault; not suppressing required testimony.",
+      "source": "B46, M45"
+    },
+    {
+      "id": "Q27",
+      "subset": "primary",
+      "domain_form": "Ethics/Q",
+      "query": "كيف أنصر شخصًا وهو الظالم؟",
+      "intent": "Restraining a wrongdoer as assistance.",
+      "source": "B46, M45"
+    },
+    {
+      "id": "Q28",
+      "subset": "primary",
+      "domain_form": "Ethics/S",
+      "query": "موظف يأخذ هدايا من الناس بسبب وظيفته",
+      "intent": "Official gifts linked to entrusted office.",
+      "source": "B93, M33"
+    },
+    {
+      "id": "Q29",
+      "subset": "primary",
+      "domain_form": "Ethics/K",
+      "query": "شهادة الزور",
+      "intent": "False testimony specifically.",
+      "source": "B52, M1"
+    },
+    {
+      "id": "Q30",
+      "subset": "primary",
+      "domain_form": "Ethics/Q",
+      "query": "ما فضل الصلح بين الناس؟",
+      "intent": "Reconciliation, including its merit or permitted means.",
+      "source": "B53, R introduction; L3"
+    },
+    {
+      "id": "Q31",
+      "subset": "primary",
+      "domain_form": "Ethics/S",
+      "query": "شخص يوجه سلاحًا على صاحبه وهو يمزح",
+      "intent": "Threatening/pointing weapons even playfully.",
+      "source": "B92, M45"
+    },
+    {
+      "id": "Q32",
+      "subset": "primary",
+      "domain_form": "Faith/K",
+      "query": "العمل من أجل مدح الناس بدل الإخلاص لله",
+      "intent": "Intention and ostentation; generic praise is not direct.",
+      "source": "B1/81, M33/55"
+    },
+    {
+      "id": "Q33",
+      "subset": "primary",
+      "domain_form": "Faith/Q",
+      "query": "هل يقبل الله توبتي مهما كثرت ذنوبي؟",
+      "intent": "Repentance after serious/repeated wrongdoing.",
+      "source": "M50, R19"
+    },
+    {
+      "id": "Q34",
+      "subset": "primary",
+      "domain_form": "Faith/S",
+      "query": "ناس يقولون المطر نزل بسبب النجوم",
+      "intent": "Attribution of rain to stars and its faith implications.",
+      "source": "B10/15, M1"
+    },
+    {
+      "id": "Q35",
+      "subset": "primary",
+      "domain_form": "Faith/K",
+      "query": "التوكل على الله والأخذ بالأسباب",
+      "intent": "Reliance and practical action; abstract destiny alone is partial at most.",
+      "source": "M46, R introduction"
+    },
+    {
+      "id": "Q36",
+      "subset": "primary",
+      "domain_form": "Eschatology/Q",
+      "query": "ما أول عمل نحاسب عليه يوم القيامة؟",
+      "intent": "First deed-accounting, distinguished from first interpersonal judgment.",
+      "source": "B81; prayer material in six-book collections"
+    },
+    {
+      "id": "Q37",
+      "subset": "primary",
+      "domain_form": "Eschatology/K",
+      "query": "حوض النبي ومن يُمنع من الشرب منه",
+      "intent": "Hawd and exclusion from it.",
+      "source": "B81, M43"
+    },
+    {
+      "id": "Q38",
+      "subset": "primary",
+      "domain_form": "Eschatology/S",
+      "query": "أريد أعرف عن فتنة الدجال وكيف نحمي أنفسنا منها",
+      "intent": "Dajjal trial and protection; either substantive facet directly relevant.",
+      "source": "B92, M54"
+    },
+    {
+      "id": "Q39",
+      "subset": "primary",
+      "domain_form": "Eschatology/Q",
+      "query": "ما الأسئلة التي يُسأل عنها الإنسان في القبر؟",
+      "intent": "Grave questioning, not death/grief generally.",
+      "source": "B23, M53"
+    },
+    {
+      "id": "Q40",
+      "subset": "primary",
+      "domain_form": "Virtues/K",
+      "query": "فضل الأنصار وحبهم",
+      "intent": "Merits/love of Ansar specifically.",
+      "source": "B63, M44"
+    },
+    {
+      "id": "Q41",
+      "subset": "primary",
+      "domain_form": "Virtues/Q",
+      "query": "ما الأحاديث عن فضل خديجة؟",
+      "intent": "Khadija's merits specifically.",
+      "source": "B62, M44"
+    },
+    {
+      "id": "Q42",
+      "subset": "primary",
+      "domain_form": "Virtues/S",
+      "query": "أريد أعرف كيف كان النبي يعامل الأطفال ويرحمهم",
+      "intent": "Explicit conduct toward children, not generic mercy alone.",
+      "source": "B78, M43"
+    },
+    {
+      "id": "Q43",
+      "subset": "primary",
+      "domain_form": "Learning/Q",
+      "query": "هل الأفضل نقلل المواعظ حتى ما يمل الناس؟",
+      "intent": "Timing/moderation of teaching to avoid weariness.",
+      "source": "B3, M51"
+    },
+    {
+      "id": "Q44",
+      "subset": "primary",
+      "domain_form": "Learning/K",
+      "query": "نقل العلم وتعليمه للآخرين",
+      "intent": "Transmission of learned knowledge; generic knowledge praise is partial.",
+      "source": "B3, M32"
+    },
+    {
+      "id": "Q45",
+      "subset": "primary",
+      "domain_form": "Illness/S",
+      "query": "أنا مريض وأريد أحاديث تصبرني على المرض",
+      "intent": "Illness-related patience/reward; unrelated patience partial at most.",
+      "source": "B75, M45"
+    },
+    {
+      "id": "Q46",
+      "subset": "primary",
+      "domain_form": "Environment/Q",
+      "query": "هل لي أجر إذا زرعت شجرة وأكل منها الناس أو الحيوانات؟",
+      "intent": "Reward for planting benefiting others.",
+      "source": "B41, M22; L4"
+    },
+    {
+      "id": "Q47",
+      "subset": "contemporary_case_study",
+      "form": "S",
+      "query": "شخص يسب الناس ويسخر منهم على الإنترنت",
+      "intent": "Insult/ridicule and harm through speech. Technology is incidental; disagreements without abuse excluded.",
+      "source": "L3; B78, M45"
+    },
+    {
+      "id": "Q48",
+      "subset": "contemporary_case_study",
+      "form": "Q",
+      "query": "هل أنشر خبر وصلني وأنا مو متأكد أنه صحيح؟",
+      "intent": "Passing on unverified reports; direct caution about repeating everything heard qualifies. No claim about digital fact-checking methods.",
+      "source": "L3 theme; Muslim introduction"
+    },
+    {
+      "id": "Q49",
+      "subset": "contemporary_case_study",
+      "form": "K",
+      "query": "تلويث الماء اللي يستخدمه الناس",
+      "intent": "Contaminating shared water, with explicit sanitation evidence; general cleanliness is indirect only.",
+      "source": "L4; B4, M2"
+    },
+    {
+      "id": "Q50",
+      "subset": "contemporary_case_study",
+      "form": "S",
+      "query": "صاحب العمل يحمل العامل فوق طاقته وما يساعده",
+      "intent": "Overburdening a subordinate and assistance. Historic servant/slave evidence requires context: grade 1 unless an independently approved rubric establishes the behavioral generalization as direct; worker mistreatment merely inferred from unrelated duties is 0.",
+      "source": "B49, M27; R17"
+    }
+  ]
+}

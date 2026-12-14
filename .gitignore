@@ -35,8 +35,7 @@ pytest_cache
 *.pyc
 kaggle.json
 
-# Private research material (public repo): benchmark tooling, research docs,
-# notebooks, reports. Keep local; never commit queries, rubrics, prompts or results.
+# Local research working files. Publish selected compact exports under docs/research/.
 private/
 backend/scripts/benchmark/
 backend/scripts/checks/audit_final_pool.py

@@ -2,9 +2,10 @@
 
 ## Repository rules
 
-- The repository is public. Never commit research data, benchmark queries, rubrics, judge prompts or
-  results. `backend/data/` and the private research paths listed in `.gitignore` stay local; tests
-  use synthetic fixtures only.
+- The repository is public. Keep `backend/data/` and other git-ignored working files local.
+  Publish selected, compact research datasets and results under `docs/research/`. Keep credentials,
+  application databases, annotator identities and notes, raw judge requests, and large artifacts out
+  of Git. Tests use synthetic fixtures only.
 - Commits carry no AI-assistant attribution or `Co-Authored-By` trailers.
 - Docs change in the same commit as the behaviour they describe (`docs/`).
 - Schema changes are new numbered files in `backend/core/migrations/`; never edit an applied one.

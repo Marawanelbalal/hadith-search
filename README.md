@@ -27,14 +27,17 @@ Arabic and English each have a sparse index. The dense query path selects `intfl
 
 ### Experiment notes and findings
 
-| Work | What is documented publicly |
-| --- | --- |
-| Corpus reconstruction and eligibility | The [corpus decisions](docs/CORPUS_DECISIONS.md) report that the bilingual matn validation run recovered 450 Arabic matn fields and retained 33,491 rows after the first eligibility filter. These are counts from that corpus build. |
-| Lemmatization comparison | The [script guide](backend/scripts/README.md) shows how to build both sparse index variants on the same full-narration snapshot. |
-| Retrieval and LLM judgment validation | The [evaluation notes](docs/EVALUATION.md) describe the earlier benchmark design and planned result tables. The current [evaluation code](backend/research/benchmark.py) and [synthetic tests](backend/tests/test_benchmark.py) show how ranked runs are scored and compared. |
-| E5 fine-tuning | The [fine-tuning notes](docs/FINE_TUNING.md) describe three LoRA training setups: relevance triplets, verified concept–entity pairs, and their combination. |
+**Corpus reconstruction.** The bilingual matn build can assemble a missing full-text field from the available body and chain of transmission. It can recover a missing matn by removing a matching chain from the start of the full text, or recover the chain by removing a matching matn from the end. The documented validation run recovered **450 Arabic matn fields**. After reconstruction, **597 records** still lacked a matn in one or both languages, leaving **33,491 records** after the first filter. These counts describe the bilingual matn build; the separate full-narration build uses Arabic full text as its eligibility criterion. The [corpus notes](docs/CORPUS_DECISIONS.md) record the audit and filtering decisions.
 
-The public evaluation notes contain table templates. Benchmark scores, queries, rubrics, and judge prompts are kept with the private research files.
+The corpus audit also flagged **410 Arabic punctuation-only matn fields** and **17 English cross-reference fields** that became empty during preprocessing. These were candidates for a second filter; the audit does not establish a final post-filter corpus size.
+
+**Lemmatization.** The sparse retrieval comparison uses the same full-narration snapshot for two BM25 indexes, with and without lemmatization. English uses WordNet and Arabic uses the CAMeL Tools disambiguator in the lemmatized variant. The preprocessing reports token counts, vocabulary size, and documents left with no tokens. Those statistics describe how the representation changes; deciding whether lemmatization improves search requires relevance judgments on the ranked results. The [build commands below](#build-a-separate-full-narration-snapshot) reproduce both index variants.
+
+**Retrieval and judge validation.** The [ranking comparison](backend/research/benchmark.py) evaluates runs on shared queries and shows where one ranker gains or loses against another. To assess the LLM judge, the [agreement code](backend/research/agreement.py) reports exact and binary agreement, a grade confusion matrix, and quadratic-weighted Cohen’s kappa. Overlapping human assignments also support ordinal Krippendorff’s alpha. The benchmark separately uses Kendall’s tau to measure how much the *ordering of retrieval systems* changes when human grades replace LLM grades on the validation sample. Item-level agreement and system-order agreement answer different questions.
+
+**E5 domain adaptation.** The [fine-tuning design](docs/FINE_TUNING.md) compares unchanged multilingual E5 with three LoRA setups: train on relevant query–matn pairs, train on verified concept–matn pairs to test domain vocabulary, or combine both. Training uses multiple-negatives ranking loss, with other passages in the batch serving as negatives. The public design notes describe the comparison to run; they do not report an adapter winning over the base model.
+
+The public [evaluation notes](docs/EVALUATION.md) describe the earlier benchmark design and contain result-table templates. Measured benchmark scores, queries, rubrics, and judge prompts remain in the private research files.
 
 ## Run locally
 

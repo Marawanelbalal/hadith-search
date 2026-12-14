@@ -25,7 +25,16 @@ Arabic and English each have a sparse index. The dense query path selects `intfl
 3. **Run human validation.** Annotators grade assigned pairs on a 0–2 relevance scale using query-specific criteria. Judges see a snapshot of the narration text. Overlapping assignments support inter-annotator agreement analysis. Admins can inspect agreement between human and LLM grades on the same pairs.
 4. **Compare runs.** The benchmark computes graded nDCG, precision, recall, reciprocal rank, and judged coverage. nDCG uses graded gains (`2^grade − 1`) and an ideal ranking based on the judged pool. Unjudged hits count as non-relevant; coverage shows how many retrieved hits actually have a judgment. The dashboard reports per-query scores and paired differences with bootstrap intervals. To check whether system ordering changes, it can replace the LLM grades for human-graded items and rescore the same runs, keeping the other LLM grades in place.
 
-The public repository contains the [evaluation implementation](backend/research/) and [synthetic test fixtures](backend/tests/). Benchmark queries, rubrics, judge prompts, and measured results are kept private.
+### Experiment notes and findings
+
+| Work | What is documented publicly |
+| --- | --- |
+| Corpus reconstruction and eligibility | The [corpus decisions](docs/CORPUS_DECISIONS.md) report that the bilingual matn validation run recovered 450 Arabic matn fields and retained 33,491 rows after the first eligibility filter. These are counts from that corpus build. |
+| Lemmatization comparison | The [script guide](backend/scripts/README.md) shows how to build both sparse index variants on the same full-narration snapshot. |
+| Retrieval and LLM judgment validation | The [evaluation notes](docs/EVALUATION.md) describe the earlier benchmark design and planned result tables. The current [evaluation code](backend/research/benchmark.py) and [synthetic tests](backend/tests/test_benchmark.py) show how ranked runs are scored and compared. |
+| E5 fine-tuning | The [fine-tuning notes](docs/FINE_TUNING.md) describe three LoRA training setups: relevance triplets, verified concept–entity pairs, and their combination. |
+
+The public evaluation notes contain table templates. Benchmark scores, queries, rubrics, and judge prompts are kept with the private research files.
 
 ## Run locally
 

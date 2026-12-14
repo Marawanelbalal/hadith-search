@@ -1,6 +1,6 @@
 # Hadith Search
 
-Hadith Search is a bilingual Arabic–English search site and an information retrieval research project. It uses six collections from the [LK Hadith Corpus](https://github.com/ShathaTm/LK-Hadith-Corpus) to study how different ranking methods retrieve relevant narrations and how closely LLM relevance judgments agree with human annotations.
+Hadith Search is a bilingual Arabic–English search site and an information retrieval research project. It uses six collections from the [LK Hadith Corpus](https://github.com/ShathaTm/LK-Hadith-Corpus) to study two questions: how lexical, dense, and combined rankings retrieve relevant narrations, and whether system rankings change when human grades replace LLM grades on a validation sample.
 
 ## The site
 
@@ -8,19 +8,34 @@ Hadith Search is a bilingual Arabic–English search site and an information ret
 - **Ranker comparison** (`/dev/compare`): Run the same query through two retrieval methods and inspect their rankings side by side.
 - **Annotation and evaluation** (`/dev/annotate`, `/dev/admin/benchmark`): Annotators grade assigned query–hadith pairs. Admins import experiment inputs, manage annotation rounds, and evaluate retrieval runs against selected judgment sets.
 
-The frontend uses React, TypeScript, and Vite. The FastAPI backend serves the search and research APIs. SQLite keeps the read-only corpus (`hadiths.db`) separate from the application database (`app.db`), which stores accounts, experiment inputs, and annotations.
+### Retrieval architecture
+
+| Search path | How it ranks narrations |
+| --- | --- |
+| Default search (`bm25-prf`) | BM25 with pseudo-relevance feedback: retrieve an initial set, expand the query using terms from top results, and rank again. |
+| Advanced Search (`final-pipeline`) | Retrieve up to 1,000 candidates each with BM25 and dense similarity. Merge them with reciprocal rank fusion (RRF, `k=60`), then rerank up to 100 fused candidates with `jina-reranker-v3` using full narration text. The API returns at most 50 results after filtering. |
+| Comparison tools | Inspect BM25 (`bm25`), dense cosine retrieval (`cosine-similarity`), BM25 + dense fusion (`semantic-rrf`), and direct BM25 → Jina reranking (`cross-encoder-rerank`). |
+
+Arabic and English each have a sparse index. The dense query path selects `intfloat/multilingual-e5-large` for English and `FDSRashid/QulBERT` for Arabic. Embedding rows are mapped to SQLite records by hadith ID. If the English ID array does not match the ID order used by the loader, English dense requests return `503`; sparse retrieval still works. Search responses include the Arabic and English texts, collection and chapter metadata, and the hadith grade. See the [API routes](backend/routers/search.py) and [ranking implementation](backend/scripts/retrieval/search.py).
 
 ## The experiments
 
-**Retrieval.** The project compares lexical baselines such as BM25 and TF-IDF with dense retrieval, reciprocal rank fusion, and reranking. The code includes multilingual E5 and Arabic QulBERT retrieval, as well as a Jina cross-encoder reranker. The [corpus decisions](docs/CORPUS_DECISIONS.md) and [script guide](backend/scripts/README.md) document how the corpus and indexes are built, including the separate full-narration build.
+1. **Prepare the corpus.** The bilingual matn build reconstructs missing fields when it can infer them from the source text and retains rows with matn (narration body) in both languages. A separate full-narration build includes records with Arabic full text even if a matn field or an English translation is missing. It records source IDs and exclusions so a snapshot can be traced back to the original CSVs.
+2. **Pool and judge candidates.** Offline rankings supply a pool of query–hadith pairs. The admin interface and CLI can import queries, rubrics, pools, ranked runs, judgment sets, and validation samples. Imports support a dry run and record file provenance. See the [ingestion formats and validation rules](docs/INGESTION.md).
+3. **Run human validation.** Annotators grade assigned pairs on a 0–2 relevance scale using query-specific criteria. Judges see a snapshot of the narration text. Overlapping assignments support inter-annotator agreement analysis. Admins can inspect agreement between human and LLM grades on the same pairs.
+4. **Compare runs.** The benchmark computes graded nDCG, precision, recall, reciprocal rank, and judged coverage. nDCG uses graded gains (`2^grade − 1`) and an ideal ranking based on the judged pool. Unjudged hits count as non-relevant; coverage shows how many retrieved hits actually have a judgment. The dashboard reports per-query scores and paired differences with bootstrap intervals. To check whether system ordering changes, it can replace the LLM grades for human-graded items and rescore the same runs, keeping the other LLM grades in place.
 
-**Judgment validation.** Ranked candidates are pooled for relevance assessment. Annotators label query–hadith pairs on a 0–2 relevance scale with query-specific criteria. Overlapping assignments allow annotator agreement to be measured, and the admin dashboard compares human and LLM grades on the same pairs.
-
-**Evaluation.** The benchmark dashboard reports graded nDCG, precision, recall, reciprocal rank, and the fraction of top results that were judged. It also shows paired per-query differences and bootstrap confidence intervals. The public repository contains the [evaluation implementation](backend/research/) and [synthetic test fixtures](backend/tests/). Benchmark queries, rubrics, judge prompts, and measured results are kept private.
+The public repository contains the [evaluation implementation](backend/research/) and [synthetic test fixtures](backend/tests/). Benchmark queries, rubrics, judge prompts, and measured results are kept private.
 
 ## Run locally
 
-To start the annotation and admin app without downloading search models, install Python 3.12 and Node.js 22, then run these commands from the repository root in an activated virtual environment:
+Use Python 3.12 and Node.js 22, the versions used by CI. From the repository root, create a Python virtual environment:
+
+```bash
+python -m venv venv
+```
+
+Activate it with `source venv/bin/activate` on Bash or `.\venv\Scripts\Activate.ps1` on PowerShell. Install the base dependencies for the annotation and admin app:
 
 ```bash
 python -m pip install -r requirements-base.txt
@@ -50,8 +65,87 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:5173](http://localhost:5173). A clean database lets you sign in and explore the admin interface. Populating annotation rounds and benchmark views requires corpus and experiment inputs; see the [ingestion guide](docs/INGESTION.md).
+Open [localhost:5173](http://localhost:5173). Vite proxies API requests to port 8000. A clean database lets you sign in and explore `/dev/admin`. To populate annotation rounds or benchmark tables, load a corpus and the [required research inputs](docs/INGESTION.md). The API health check is at [localhost:8000/healthz](http://localhost:8000/healthz).
 
-To run search, install `requirements.txt` and provision the corpus, indexes, and embeddings described in the [script guide](backend/scripts/README.md) and [deployment guide](docs/DEPLOYMENT.md#5-search-deployment). Use `APP_MODE=search` for search or `APP_MODE=research` to preload the retrieval models. Set `JINA_API_KEY` to use the Jina reranker.
+### Enable search
 
-See [development](docs/DEVELOPMENT.md) for tests and [architecture](docs/ARCHITECTURE.md) for the application layout.
+From the repository root, install the search dependencies and language data in the same environment:
+
+```bash
+python -m pip install -r requirements.txt
+python -m nltk.downloader punkt_tab stopwords wordnet averaged_perceptron_tagger_eng
+camel_data -i disambig-mle-calima-msa-r13
+```
+
+Put the corpus DB and compatible retrieval artifacts in `backend/data/`:
+
+| Files | Used for |
+| --- | --- |
+| `hadiths.db` | Narration text, references, grades, and document IDs |
+| `english_inverted_index.pkl`, `arabic_inverted_index.pkl`, `document_lengths.pkl` | Sparse retrieval |
+| `english_embeddings.npy`, `hadith_ids.npy` | English dense retrieval |
+| `embeddings/qulbert/arabic_embeddings.npy`, `embeddings/qulbert/hadith_ids.npy`, `embeddings/qulbert/metadata.json` | Arabic dense retrieval and model revision |
+
+Start the backend from `backend` as above with `APP_MODE=search`. Use `APP_MODE=research` to also preload E5 and QulBERT at startup. Set `JINA_API_KEY` in the environment or a local `.env` file to use the Jina reranker. Plain BM25 and BM25 with feedback run without that key. See [search deployment](docs/DEPLOYMENT.md#5-search-deployment) for the runtime layout.
+
+## Build the corpus and indexes
+
+Run the following from `backend` with the search dependencies installed. If the LK corpus is missing, the importer uses Git to clone it into `data/raw/LK-Hadith-Corpus`. To use a pinned checkout elsewhere, set `LK_HADITH_CORPUS_PATH` to its path before running the build.
+
+```bash
+python -m scripts.build_all --skip-embeddings
+```
+
+The orchestrator builds the bilingual matn corpus, profiles it, preprocesses the available text fields, and builds sparse indexes over the preprocessed **full narration** columns. It prompts before overwriting existing outputs and writes `data/build_manifest.json`. Use `--force` to rebuild without prompts. The manifest contains some legacy field descriptions; use the script implementations for the fields actually indexed. `--skip-embeddings` also skips pooling, which requires private benchmark tooling.
+
+| Step | Command | Output |
+| --- | --- | --- |
+| Import | `python -m scripts.corpus.data_creation` | `data/hadiths.db` and dropped-row audit |
+| Profile | `python -m scripts.corpus.profile` | Read-only corpus report |
+| Preprocess | `python -m scripts.corpus.preprocess` | English and Arabic preprocessed columns for full narration, matn, and isnad (chain of transmission), where available |
+| Index | `python -m scripts.retrieval.build_inverted_index` | Bilingual full-text inverted indexes and document lengths |
+| Legacy E5 embeddings | `python -m scripts.retrieval.build_embeddings` | English and Arabic matn embeddings and their ID array. CUDA is recommended; the script prompts before falling back to CPU. |
+
+The legacy E5 builder does not create the QulBERT artifacts required for Arabic dense search. Provision those separately. Use indexes and embeddings from the same corpus snapshot. The English and QulBERT `hadith_ids.npy` files must match in both values and order.
+
+### Build a separate full-narration snapshot
+
+From `backend`, use a new output directory. The builder refuses to overwrite an existing one:
+
+```bash
+python -m scripts.corpus.build_full_text_corpus --source data/raw/LK-Hadith-Corpus --output data/full-text-v1
+python -m scripts.corpus.preprocess --database data/full-text-v1/hadiths.db
+python -m scripts.retrieval.build_inverted_index --database data/full-text-v1/hadiths.db
+```
+
+Pass `--no-lemmatization` to both preprocessing and indexing to compare rankings with and without lemmatization on the same documents. This writes separate `_normalized.pkl` index files. The snapshot writes a manifest, an ID mapping, and excluded records. See the [script guide](backend/scripts/README.md) and [corpus decisions](docs/CORPUS_DECISIONS.md) for the build variants and earlier matn-focused work. The original corpus is described in [Altammami, Atwell, and Alsalka (LREC 2020)](https://aclanthology.org/2020.lrec-1.415/).
+
+## Repository layout
+
+```text
+backend/
+  core/                 Settings, auth, database access, and migrations
+  routers/              FastAPI routes for search, annotation, and admin
+  research/             Ingestion, assignments, agreement, and evaluation
+  scripts/corpus/       Corpus import, profiling, and preprocessing
+  scripts/retrieval/    Sparse indexes, embeddings, and ranking
+  scripts/training/     Fine-tuning and training-data utilities
+  scripts/checks/       Corpus and retrieval diagnostics
+  tests/                Backend tests with synthetic fixtures
+  data/                 Local corpus, indexes, and app database (git-ignored)
+frontend/src/
+  pages/                Search, comparison, annotation, and admin pages
+  components/           Shared React UI
+  api/                  Request client and authentication
+  i18n/                 Arabic and English translations
+docs/                   Architecture, development, ingestion, and deployment
+```
+
+The frontend uses React, TypeScript, Tailwind CSS, and Vite. FastAPI serves the APIs and the production frontend. SQLite separates the read-only search corpus (`hadiths.db`) from accounts, research inputs, and annotations (`app.db`). Retrieval uses NLTK and CAMeL Tools for language processing and Sentence Transformers for dense embeddings.
+
+## Development checks
+
+- **Backend:** Install `requirements-dev.txt` from the repository root, then run `python -m pytest` from `backend`.
+- **Frontend:** Run `npm run check` from `frontend` for lint, tests, type-checking, and the production build.
+
+See [development](docs/DEVELOPMENT.md) for contributor instructions and [deployment](docs/DEPLOYMENT.md) for Docker, Dokploy, and database backups.
